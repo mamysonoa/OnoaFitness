@@ -1,0 +1,147 @@
+import { FitnessGoal, DashboardItem, Promotion, Coach } from './types';
+
+export const FITNESS_GOALS: { label: FitnessGoal; icon: string }[] = [
+  { label: 'musculation', icon: 'Dumbbell' },
+  { label: 'perte de poids', icon: 'Weight' },
+  { label: 'remise en forme', icon: 'Zap' },
+  { label: 'mobilité & pilate', icon: 'Move' },
+  { label: 'cours collectifs', icon: 'Users' },
+  { label: 'cardio', icon: 'Music' },
+  { label: 'récupération', icon: 'Baby' },
+  { label: 'autres', icon: 'Plus' },
+];
+
+export const COACHES: Coach[] = [
+  { 
+    id: '1', 
+    name: 'Sergius', 
+    specialty: 'Body Sculpt & Mobility', 
+    avatar: 'https://images.unsplash.com/photo-1594381898411-846e7d193883?q=80&w=800&auto=format&fit=crop',
+    description: 'Coach haute intensité. Spécialisé cardio, explosivité et endurance.',
+    activities: ['GRIT', 'BODY ATTACK', 'BODY COMBAT'],
+    schedules: [
+      { day: 'Lundi', class: 'GRIT', time: '08H00 – 08H45' },
+      { day: 'Mercredi', class: 'BODY ATTACK', time: '19H00 – 19H45' },
+      { day: 'Vendredi', class: 'BODY COMBAT', time: '08H00 – 08H45' }
+    ],
+    whatsapp: '2250101010101',
+    bookingUrl: 'https://onoa.fitness/book/sergius'
+  },
+  { 
+    id: '2', 
+    name: 'Jemes', 
+    specialty: 'Musculation & Force', 
+    avatar: 'https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?q=80&w=800&auto=format&fit=crop',
+    description: 'Coach cardio combat et entraînement fonctionnel.',
+    activities: ['BODY COMBAT'],
+    schedules: [
+      { day: 'Lundi', class: 'BODY COMBAT', time: '19H00 – 19H45' }
+    ],
+    whatsapp: '2250172501137',
+    bookingUrl: 'https://onoa.fitness/book/jemes'
+  },
+  { 
+    id: '6', 
+    name: 'James', 
+    specialty: 'Athleticism & Power', 
+    avatar: 'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?q=80&w=800&auto=format&fit=crop',
+    description: 'Expert en performance athlétique et Body Attack.',
+    activities: ['BODY ATTACK'],
+    schedules: [
+      { day: 'Jeudi', class: 'BODY ATTACK', time: '08H00 – 08H45' }
+    ],
+    whatsapp: '2250172501137',
+    bookingUrl: 'https://onoa.fitness/book/james'
+  },
+  { 
+    id: '3', 
+    name: 'Karim', 
+    specialty: 'Cardio Training', 
+    avatar: 'https://images.unsplash.com/photo-1611672585731-fa10603fb9e0?q=80&w=800&auto=format&fit=crop',
+    description: 'Coach endurance et cycling performance.',
+    activities: ['SPINNING'],
+    schedules: [
+      { day: 'Mardi', class: 'SPINNING', time: '08H00 – 08H45' },
+      { day: 'Jeudi', class: 'SPINNING', time: '19H00 – 19H45' }
+    ],
+    whatsapp: '2250303030303',
+    bookingUrl: 'https://onoa.fitness/book/karim'
+  },
+  { 
+    id: '4', 
+    name: 'Kiliane', 
+    specialty: 'Stretching & Pilates', 
+    avatar: 'https://images.unsplash.com/photo-1549476464-37392f717551?q=80&w=800&auto=format&fit=crop',
+    description: 'Coach dance fitness et énergie collective.',
+    activities: ['DJEMBEL'],
+    schedules: [
+      { day: 'Mardi', class: 'DJEMBEL', time: '19H00 – 19H45' },
+      { day: 'Samedi', class: 'DJEMBEL', time: '08H00 – 08H45' }
+    ],
+    whatsapp: '2250404040404',
+    bookingUrl: 'https://onoa.fitness/book/kiliane'
+  },
+  { 
+    id: '5', 
+    name: 'Abou', 
+    specialty: 'Cross Training', 
+    avatar: 'https://images.unsplash.com/photo-1597452485669-2c7bb5fef90d?q=80&w=800&auto=format&fit=crop',
+    description: 'Coach HIIT et transformation physique.',
+    activities: ['GRIT'],
+    schedules: [
+      { day: 'Mercredi', class: 'GRIT', time: '08H00 – 08H45' },
+      { day: 'Vendredi', class: 'GRIT', time: '19H00 – 19H45' }
+    ],
+    whatsapp: '2250505050505',
+    bookingUrl: 'https://onoa.fitness/book/abou'
+  },
+];
+
+export const DEFAULT_CONFIG = {
+  logoUrl: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTsM9qwzbhKrWdUYCfykHfWVdODT5WODYKqng&s',
+  logoSize: 120,
+  logoAlignment: 'center' as const,
+  virtualTourUrl: 'https://my.matterport.com/show/?m=example', // Placeholder for 3dvista/matterport
+  guideUrl: '', // Add link to guide here
+  programMediaUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=1200&auto=format&fit=crop',
+  scheduleMediaUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1200&auto=format&fit=crop',
+  schedule: [
+    { id: '1', day: 'Lundi', time: '08H00 - 08H45', class: 'GRIT', coach: 'SERGIUS' },
+    { id: '2', day: 'Lundi', time: '19H00 - 19H45', class: 'BODY COMBAT', coach: 'JEMES' },
+    { id: '3', day: 'Mardi', time: '08H00 - 08H45', class: 'SPINNING', coach: 'KARIM' },
+    { id: '4', day: 'Mardi', time: '19H00 - 19H45', class: 'DJEMBEL', coach: 'KILIANE' },
+    { id: '5', day: 'Mercredi', time: '08H00 - 08H45', class: 'GRIT', coach: 'ABOU' },
+    { id: '6', day: 'Mercredi', time: '19H00 - 19H45', class: 'BODY ATTACK', coach: 'SERGIUS' },
+    { id: '7', day: 'Jeudi', time: '08H00 - 08H45', class: 'BODY ATTACK', coach: 'JAMES' },
+    { id: '8', day: 'Jeudi', time: '19H00 - 19H45', class: 'SPINNING', coach: 'KARIM' },
+    { id: '9', day: 'Vendredi', time: '08H00 - 08H45', class: 'BODY COMBAT', coach: 'SERGIUS' },
+    { id: '10', day: 'Vendredi', time: '19H00 - 19H45', class: 'GRIT', coach: 'ABOU' },
+    { id: '11', day: 'Samedi', time: '08H00 - 08H45', class: 'DJEMBEL', coach: 'KILIANE' },
+  ],
+};
+
+export const DASHBOARD_ITEMS: DashboardItem[] = [
+  { id: 'planning', title: 'Planning', icon: 'Calendar', description: 'Consultez les horaires' },
+  { id: 'programs', title: 'Programmes', icon: 'ClipboardList', description: 'Vos entraînements' },
+  { id: 'promos', title: 'Promotions', icon: 'Tag', description: 'Offres exclusives' },
+  { id: 'events', title: 'Événements', icon: 'PartyPopper', description: 'Ne manquez rien' },
+  { id: 'social', title: 'Réseaux', icon: 'Instagram', description: 'Suivez-nous' },
+  { id: 'whatsapp', title: 'WhatsApp', icon: 'MessageCircle', description: 'Contact direct' },
+  { id: 'website', title: 'Site Web', icon: 'Globe', description: 'Plus d\'infos' },
+  { id: 'tour', title: 'Visite Virtuelle', icon: 'Camera', description: 'Découvrez la salle' },
+];
+
+export const MOCK_PROMOTIONS: Promotion[] = [
+  { 
+    id: '1', 
+    title: 'Offre Bienvenue', 
+    description: '-20% sur votre premier abonnement',
+    code: 'ONOA20'
+  },
+  { 
+    id: '2', 
+    title: 'Duo Pack', 
+    description: 'Venez à deux, payez -30% chacun',
+    code: 'DUO30'
+  }
+];

@@ -1,0 +1,613 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { motion } from 'motion/react';
+import { Button } from '@/components/ui/button';
+import { ChevronRight, Menu, Share2, Instagram, Globe, MapPin, Camera, Link2, MessageCircle, Facebook, Video, PlayCircle, X, QrCode } from 'lucide-react';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { COACHES } from '@/constants';
+import { AppConfig } from '@/types';
+import { QRCodeCanvas } from 'qrcode.react';
+
+interface WelcomeScreenProps {
+  onStart: () => void;
+  config: AppConfig;
+}
+
+export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
+  const [showQRCode, setShowQRCode] = useState(false);
+  const [showTour, setShowTour] = useState(false);
+  const [showMedia, setShowMedia] = useState(false);
+  const [showScheduleTabs, setShowScheduleTabs] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const [selectedCoachId, setSelectedCoachId] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  const logoAlignmentClass = {
+    left: 'justify-start',
+    center: 'justify-center',
+    right: 'justify-end',
+  }[config.logoAlignment];
+
+  const handleNativeShare = () => {
+    if (navigator.share) {
+      navigator.share({
+        title: 'ONOA Fitness',
+        text: 'Découvrez l\'élite du fitness digital à Abidjan.',
+        url: window.location.href,
+      }).catch(console.error);
+    }
+  };
+
+  // Scroll handlers and setup 
+  useEffect(() => {
+    // Initial effect setup if needed
+  }, []);
+
+  return (
+    <div className="relative min-h-[100dvh] w-full flex flex-col items-center justify-start sm:justify-center p-4 sm:p-8 pt-16 sm:pt-20 lg:pt-24 pb-12 sm:pb-16 overflow-y-auto no-scrollbar bg-black landscape:justify-start">
+      {/* Top Navigation Sidebars */}
+      <div className="fixed top-6 left-6 right-6 sm:fixed sm:top-8 sm:left-8 sm:right-8 z-[60] flex justify-between items-center w-[calc(100%-48px)] sm:w-[calc(100%-64px)] mx-auto">
+        {/* Left Sidebar - Services */}
+        <Sheet>
+          <SheetTrigger render={
+            <Button variant="secondary" size="icon" className="rounded-full w-10 h-10 sm:w-12 sm:h-12 glass border-white/10 text-brand-gold shadow-lg hover:bg-white/10 transition-all" />
+          }>
+            <Menu className="w-5 h-5" />
+          </SheetTrigger>
+          <SheetContent side="left" className="bg-black border-r-brand-border w-[95vw] sm:w-[450px] p-0 flex flex-col overflow-y-auto">
+            <ScrollArea className="flex-1">
+              <div className="p-6 pt-12 sm:p-8 sm:pt-12">
+                <div className="flex justify-center mb-10">
+                  <img src={config.logoUrl || undefined} alt="ONOA Logo" className="w-32 object-contain" />
+                </div>
+                
+                <div className="space-y-10">
+                  <div className="space-y-6">
+                    <div className="space-y-3">
+                      <Button 
+                        variant="outline" 
+                        onClick={() => setShowScheduleTabs(true)}
+                        className="w-full h-14 bg-brand-gold/10 border-brand-gold/30 text-brand-gold hover:bg-brand-gold hover:text-black transition-all flex items-center justify-center gap-2 rounded-xl font-black uppercase tracking-[0.2em] text-[10px]"
+                      >
+                        <PlayCircle className="w-4 h-4" />
+                        Voir Programme
+                      </Button>
+                      <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-gold opacity-60 px-1">Planning Hebdomadaire</h3>
+                    </div>
+                    
+                    <ScrollArea className="h-[350px] rounded-[16px] border border-brand-border bg-brand-dark-gray/30 w-full">
+                      <div className="p-3 sm:p-4 space-y-3">
+                        {(config.schedule || []).map((session, idx) => (
+                          <div key={idx} className="flex flex-col gap-0 p-3 bg-black/40 border border-brand-border/30 rounded-[12px] hover:border-brand-gold/40 transition-all shadow-lg group">
+                            <div className="flex justify-between items-center pb-2">
+                              <span className="text-[10px] font-black uppercase text-brand-gold tracking-[0.1em] shrink-0">{session.day}</span>
+                              <span className="text-[10px] font-mono font-black text-brand-gold px-2 py-0.5 rounded shrink-0">{session.time}</span>
+                            </div>
+                            <div className="flex justify-between items-center border-t border-white/5 pt-2">
+                              <span className="text-[11px] sm:text-[13px] font-black text-white uppercase tracking-tight truncate mr-2">{session.class}</span>
+                              <span className="text-[8px] sm:text-[9px] font-black uppercase text-brand-cream/70 tracking-widest shrink-0 text-right">{session.coach}</span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </ScrollArea>
+                  </div>
+
+                  <div className="space-y-4">
+                    <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-gold opacity-60">Nos Experts</h3>
+                    <div className="space-y-3">
+                      {COACHES.map(coach => (
+                        <button 
+                          key={coach.id} 
+                          onClick={() => setSelectedCoachId(coach.id)}
+                          className="w-full flex items-center gap-4 p-3 rounded-[16px] bg-brand-dark-gray border border-brand-border hover:border-brand-gold transition-colors text-left group"
+                        >
+                          <img src={coach.avatar} alt={coach.name} className="w-12 h-12 rounded-full border border-brand-gold/20 object-cover shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <p className="font-bold text-white text-sm truncate group-hover:text-brand-gold transition-colors">{coach.name}</p>
+                            <p className="text-[9px] uppercase tracking-widest text-brand-gold mt-1 truncate">{coach.activities.join(', ')}</p>
+                            <p className="text-[9px] uppercase tracking-widest opacity-50 truncate mt-0.5">{coach.schedules.map(s => s.day).join(', ')}</p>
+                          </div>
+                          <ChevronRight className="w-4 h-4 text-brand-gold opacity-50 group-hover:opacity-100 transition-opacity shrink-0" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-4 pb-8">
+                     <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-gold opacity-60">Visite & Médias</h3>
+                     <div className="space-y-3">
+                       <Button variant="outline" onClick={() => setShowTour(true)} className="w-full h-16 justify-between px-6 bg-brand-dark-gray border border-brand-border hover:border-brand-gold rounded-[8px] group">
+                          <div className="flex items-center gap-4">
+                            <Camera className="w-5 h-5 text-brand-gold" />
+                            <span className="font-bold text-[10px] uppercase tracking-widest text-white">Visite 360°</span>
+                          </div>
+                          <ChevronRight className="w-4 h-4 opacity-50 group-hover:opacity-100 transition-opacity" />
+                        </Button>
+                        <Button variant="outline" onClick={() => setShowMedia(true)} className="w-full h-16 justify-between px-6 bg-brand-dark-gray border border-brand-border hover:border-brand-gold rounded-[8px] group">
+                          <div className="flex items-center gap-4">
+                            <Video className="w-5 h-5 text-brand-gold" />
+                            <span className="font-bold text-[10px] uppercase tracking-widest text-white">Vidéos et Médias</span>
+                          </div>
+                          <ChevronRight className="w-4 h-4 opacity-50 group-hover:opacity-100 transition-opacity" />
+                        </Button>
+                     </div>
+                  </div>
+                </div>
+              </div>
+            </ScrollArea>
+          </SheetContent>
+        </Sheet>
+
+        {/* Right Sidebar - Social & Contact */}
+        <Sheet>
+          <SheetTrigger render={
+            <Button variant="secondary" size="icon" className="rounded-full w-10 h-10 sm:w-12 sm:h-12 glass border-white/10 text-brand-gold shadow-lg hover:bg-white/10 transition-all" />
+          }>
+            <Share2 className="w-5 h-5" />
+          </SheetTrigger>
+          <SheetContent side="right" className="bg-black border-l-brand-border w-[90vw] sm:w-[400px] p-0 flex flex-col overflow-y-auto">
+            <ScrollArea className="flex-1">
+              <div className="p-6 pt-12 sm:p-8 sm:pt-12 space-y-10">
+                <SheetHeader>
+                  <SheetTitle className="text-xl sm:text-2xl font-black tracking-tighter text-white whitespace-nowrap overflow-hidden text-clip mt-2">
+                    CONTACT <span className="text-brand-gold">& ACCÈS</span>
+                  </SheetTitle>
+                </SheetHeader>
+
+                <div className="space-y-4">
+                  <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-gold opacity-60">Partager ONOA</h3>
+                  <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2 -mx-2 px-2">
+                    <button onClick={handleNativeShare} className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-brand-dark-gray border border-brand-border flex flex-col justify-center items-center gap-1 hover:border-brand-gold transition-colors">
+                      <Share2 className="w-5 h-5 text-white" />
+                      <span className="text-[8px] uppercase font-bold text-white/50">Partager</span>
+                    </button>
+                    <button onClick={() => setShowQRCode(true)} className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-brand-dark-gray border border-brand-border flex flex-col justify-center items-center gap-1 hover:border-brand-gold transition-colors">
+                      <QrCode className="w-5 h-5 text-white" />
+                      <span className="text-[8px] uppercase font-bold text-white/50">QRCode</span>
+                    </button>
+                    <a href="https://wa.me/2250172501137" target="_blank" rel="noreferrer" className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-[#25D366]/10 border border-[#25D366]/20 flex flex-col justify-center items-center gap-1 hover:border-[#25D366] transition-colors">
+                      <MessageCircle className="w-5 h-5 text-[#25D366]" />
+                      <span className="text-[8px] uppercase font-bold text-[#25D366]/80">WhatsApp</span>
+                    </a>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-gold opacity-60">Réseaux Sociaux</h3>
+                  <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2 -mx-2 px-2">
+                    <a href="https://www.facebook.com/onoafitness" target="_blank" rel="noreferrer" className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-[#1877F2]/10 border border-[#1877F2]/20 flex flex-col justify-center items-center gap-1 hover:border-[#1877F2] transition-colors">
+                      <Facebook className="w-5 h-5 text-[#1877F2]" />
+                      <span className="text-[8px] uppercase font-bold text-[#1877F2]/80">Facebook</span>
+                    </a>
+                    <a href="https://www.instagram.com/onoa_fitness/" target="_blank" rel="noreferrer" className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-[#E1306C]/10 border border-[#E1306C]/20 flex flex-col justify-center items-center gap-1 hover:border-[#E1306C] transition-colors">
+                      <Instagram className="w-5 h-5 text-[#E1306C]" />
+                      <span className="text-[8px] uppercase font-bold text-[#E1306C]/80">Instagram</span>
+                    </a>
+                    <a href="https://www.tiktok.com/@onoa_fitness" target="_blank" rel="noreferrer" className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-white/5 border border-white/10 flex flex-col justify-center items-center gap-1 hover:border-white/50 transition-colors">
+                      <Video className="w-5 h-5 text-white" />
+                      <span className="text-[8px] uppercase font-bold text-white/80">TikTok</span>
+                    </a>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2 text-brand-gold mb-2">
+                    <MapPin className="w-4 h-4" />
+                    <span className="text-[10px] sm:text-xs font-bold uppercase tracking-widest">Localisation</span>
+                  </div>
+                  <p className="text-[10px] sm:text-xs text-muted-foreground opacity-60 leading-relaxed font-bold whitespace-pre-line max-w-[250px]">
+                    Abidjan, Côte d'Ivoire Djibi, Angr<br />
+                    8ème Tranche, carrefour EL Béthel
+                  </p>
+                </div>
+              </div>
+              
+              {/* Edge-to-edge layout for the Map */}
+              <div className="w-full h-[350px] border-t border-brand-border mt-4 bg-brand-dark-gray flex items-center justify-center relative overflow-hidden">
+                <iframe 
+                  src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3972.404420969358!2d-3.9609456999999995!3d5.355094900000001!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xfc1934453ed848f%3A0x155537510bf7a818!2sOnoa%20Spa%20et%20Fitness!5e0!3m2!1sfr!2sci!4v1779222950339!5m2!1sfr!2sci" 
+                  width="100%" 
+                  height="100%" 
+                  style={{ border: 0 }} 
+                  allowFullScreen 
+                  loading="eager"
+                  referrerPolicy="no-referrer-when-downgrade"
+                  className="filter grayscale contrast-125 opacity-80 absolute inset-0 z-10"
+                />
+              </div>
+            </ScrollArea>
+          </SheetContent>
+        </Sheet>
+      </div>
+
+      {/* Map Pre-loader (Hidden) */}
+      <div className="fixed inset-0 w-1 h-1 opacity-0 pointer-events-none -z-50 overflow-hidden">
+        <iframe 
+          src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3972.404420969358!2d-3.9609456999999995!3d5.355094900000001!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xfc1934453ed848f%3A0x155537510bf7a818!2sOnoa%20Spa%20et%20Fitness!5e0!3m2!1sfr!2sci!4v1779222950339!5m2!1sfr!2sci" 
+          width="100%" 
+          height="100%" 
+          style={{ border: 0 }} 
+          loading="eager"
+          referrerPolicy="no-referrer-when-downgrade"
+        />
+      </div>
+
+      <div className="z-10 w-full flex flex-col items-center mt-20 sm:mt-24 landscape:mt-12">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.8, ease: "easeOut" }}
+          className={`flex ${logoAlignmentClass} w-full mb-6 sm:mb-10 px-4 shrink-0 landscape:mb-4`}
+        >
+          <img 
+            src={config.logoUrl || undefined} 
+            alt="ONOA Logo" 
+            style={{ 
+              width: Math.max(140, config.logoSize),
+              mixBlendMode: 'screen' 
+            }}
+            className="object-contain max-h-[120px] sm:max-h-none"
+          />
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3, duration: 0.8 }}
+          className="text-center space-y-6 sm:space-y-8 w-full max-w-full px-4"
+        >
+          <h1 className="text-[clamp(1.8rem,7vw,5rem)] font-extrabold text-white leading-tight tracking-[0.2em] uppercase">
+            <span className="whitespace-nowrap">VOTRE ÉLITE</span> <br />
+            <span className="text-brand-gold italic whitespace-normal sm:whitespace-nowrap">FITNESS DIGITALE</span>
+          </h1>
+          <div className="h-1.5 w-16 bg-brand-gold mx-auto rounded-full" />
+          <p className="text-muted-foreground text-[clamp(0.6rem,1.5vw,1rem)] max-w-2xl mx-auto uppercase tracking-[0.3em] opacity-60 font-bold">
+            Abidjan • Élite Wellness Club
+          </p>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 30 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.6, duration: 0.8 }}
+          className="z-10 w-full max-w-[280px] sm:max-w-md mt-10 sm:mt-16 landscape:mt-6"
+        >
+          <Button 
+            onClick={onStart}
+            className="w-full h-14 sm:h-18 lg:h-20 text-xs sm:text-base font-black rounded-[12px] sm:rounded-3xl glass text-brand-gold border border-brand-gold/30 shadow-[0_0_60px_rgba(199,162,124,0.25)] hover:bg-white/10 hover:border-brand-gold/50 transition-all active:scale-[0.98] uppercase tracking-[0.4em]"
+          >
+            Accès Membre
+            <ChevronRight className="ml-2 sm:ml-4 w-5 h-5 sm:w-6 sm:h-6 text-brand-gold" />
+          </Button>
+          <p className="text-[0.55rem] sm:text-[0.7rem] text-center text-muted-foreground mt-4 sm:mt-6 uppercase tracking-[0.4em] opacity-40 font-black landscape:mt-3">
+            Moins de 20 secondes pour commencer
+          </p>
+        </motion.div>
+      </div>
+
+      {/* Background Decor */}
+      <div className="absolute top-[10%] left-[-15%] w-[400px] h-[400px] bg-brand-gold/10 blur-[150px] rounded-full -z-0 pointer-events-none" />
+      <div className="absolute bottom-[10%] right-[-15%] w-[500px] h-[500px] bg-brand-gold/10 blur-[180px] rounded-full -z-0 pointer-events-none" />
+
+      {/* 360 Tour Modal */}
+      <Dialog open={showTour} onOpenChange={setShowTour}>
+        <DialogContent showCloseButton={false} className="w-full h-full sm:w-[94vw] sm:h-[94vh] max-w-full sm:max-w-[94vw] max-h-full sm:max-h-[94vh] p-0 m-0 border-none sm:border sm:border-white/10 bg-black/95 backdrop-blur-xl rounded-none sm:rounded-[32px] overflow-hidden z-[100] sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2">
+          <DialogTitle className="sr-only">Visite 360°</DialogTitle>
+          <div className="absolute top-4 right-4 sm:top-8 sm:right-8 z-[110]">
+            <Button variant="secondary" size="icon" onClick={() => setShowTour(false)} className="rounded-full bg-black/40 backdrop-blur-md text-brand-gold border border-brand-gold/30 hover:bg-brand-gold hover:text-black w-10 h-10 sm:w-12 sm:h-12 shadow-xl hover:scale-105 active:scale-95 transition-all">
+              <X className="w-5 h-5 sm:w-6 sm:h-6"/>
+            </Button>
+          </div>
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="w-full h-full"
+          >
+            <iframe 
+              src={config.virtualTourUrl || undefined} 
+              className="w-full h-full border-none"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          </motion.div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Media Modal */}
+      <Dialog open={showMedia} onOpenChange={setShowMedia}>
+        <DialogContent showCloseButton={false} className="w-full h-full sm:w-[94vw] sm:h-[94vh] max-w-full sm:max-w-[94vw] max-h-full sm:max-h-[94vh] p-0 m-0 border-none sm:border sm:border-white/10 bg-black/95 backdrop-blur-xl rounded-none sm:rounded-[32px] overflow-hidden z-[100] sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2">
+          <DialogTitle className="sr-only">Vidéos & Médias</DialogTitle>
+          <div className="absolute top-4 right-4 sm:top-8 sm:right-8 z-[110]">
+            <Button variant="secondary" size="icon" onClick={() => setShowMedia(false)} className="rounded-full bg-black/40 backdrop-blur-md text-brand-gold border border-brand-gold/30 hover:bg-brand-gold hover:text-black w-10 h-10 sm:w-12 sm:h-12 shadow-xl hover:scale-105 active:scale-95 transition-all">
+              <X className="w-5 h-5 sm:w-6 sm:h-6"/>
+            </Button>
+          </div>
+          <motion.div 
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="w-full h-full flex flex-col p-6 sm:p-12"
+          >
+            <div className="mb-8 text-center">
+              <h3 className="text-2xl sm:text-4xl font-black uppercase tracking-[0.2em] text-white italic">MÉDIAS <span className="text-brand-gold">EXCLUSIFS</span></h3>
+              <p className="text-[10px] sm:text-xs text-brand-gold uppercase tracking-[0.4em] font-black mt-2 opacity-60">Immersion ONOA Experience</p>
+            </div>
+
+            <ScrollArea className="flex-1">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 pb-10">
+                {[
+                  { title: "Transformation Élite", type: "Vidéo", duration: "1:24", url: "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=800" },
+                  { title: "Lounge & Wellness", type: "Ambiance", duration: "0:45", url: "https://images.unsplash.com/photo-1540497077202-7c8a3999166f?q=80&w=800" },
+                  { title: "Coaching Signature", type: "Review", duration: "2:10", url: "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=800" },
+                  { title: "Events ONOA", type: "Social", duration: "3:15", url: "https://images.unsplash.com/photo-1593079831268-3381b0db4a77?q=80&w=800" },
+                ].map((item, idx) => (
+                  <motion.div 
+                    key={idx}
+                    whileHover={{ y: -5 }}
+                    onClick={() => setLightboxImage(item.url)}
+                    className="group relative aspect-video rounded-2xl overflow-hidden border border-white/10 bg-brand-dark-gray cursor-pointer"
+                  >
+                    <img src={item.url} alt={item.title} className="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="w-16 h-16 rounded-full bg-brand-gold flex items-center justify-center shadow-2xl scale-75 group-hover:scale-100 transition-transform">
+                        <PlayCircle className="w-8 h-8 text-black fill-black/20" />
+                      </div>
+                    </div>
+                    <div className="absolute bottom-4 left-4 right-4">
+                      <p className="text-[10px] text-brand-gold font-black uppercase tracking-widest mb-1">{item.type} • {item.duration}</p>
+                      <p className="text-white font-bold text-sm uppercase tracking-tight">{item.title}</p>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            </ScrollArea>
+          </motion.div>
+        </DialogContent>
+      </Dialog>
+
+      {/* QR Code Fullscreen Modal */}
+      <Dialog open={showQRCode} onOpenChange={setShowQRCode}>
+        <DialogContent showCloseButton={false} className="max-w-none w-screen h-screen p-0 m-0 border-none bg-black/95 backdrop-blur-2xl rounded-none flex flex-col items-center justify-center z-[200]">
+           <DialogTitle className="sr-only">QR Code ONOA</DialogTitle>
+           <DialogDescription className="sr-only">Scannez ce code pour partager l'application</DialogDescription>
+           
+           <div className="fixed top-6 right-6 sm:top-10 sm:right-10 z-[210]">
+            <Button variant="secondary" size="icon" onClick={() => setShowQRCode(false)} className="rounded-full bg-white/10 text-white border border-white/20 hover:bg-white/30 w-12 h-12 sm:w-16 sm:h-16 shadow-2xl transition-all active:scale-90">
+              <X className="w-6 h-6 sm:w-8 sm:h-8"/>
+            </Button>
+          </div>
+
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.9, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            className="flex flex-col items-center gap-12 p-8"
+          >
+            <div className="bg-white p-8 rounded-[32px] shadow-[0_0_80px_rgba(255,255,255,0.1)]">
+              <QRCodeCanvas 
+                value={window.location.href}
+                size={Math.min(window.innerWidth - 100, 300)}
+                level="H"
+                includeMargin={false}
+                imageSettings={{
+                  src: config.logoUrl,
+                  x: undefined,
+                  y: undefined,
+                  height: 48,
+                  width: 48,
+                  excavate: true,
+                }}
+              />
+            </div>
+            
+            <div className="text-center space-y-4">
+              <h2 className="text-3xl font-black text-white italic tracking-widest uppercase">SCANNEZ LE CLUB</h2>
+              <p className="text-white/40 text-xs sm:text-sm uppercase tracking-[0.3em] font-bold">Partagez l'élite du fitness à Abidjan</p>
+            </div>
+
+            <Button onClick={handleNativeShare} className="h-16 px-10 bg-brand-gold text-black font-black rounded-full uppercase tracking-widest flex items-center gap-3">
+              <Share2 className="w-5 h-5"/>
+              Partage Externe
+            </Button>
+          </motion.div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Schedule Tabs Modal */}
+      <Dialog open={showScheduleTabs} onOpenChange={setShowScheduleTabs}>
+        <DialogContent showCloseButton={false} className="w-full h-full sm:w-[94vw] sm:h-[94vh] max-w-none p-0 m-0 border-none sm:border sm:border-white/10 bg-black/95 backdrop-blur-xl rounded-none sm:rounded-[32px] flex flex-col overflow-hidden z-[100] shadow-[0_0_100px_rgba(0,0,0,0.8)] sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2">
+           <DialogTitle className="sr-only">Planning Hebdomadaire</DialogTitle>
+           <DialogDescription className="sr-only">Programme et Horaires</DialogDescription>
+           
+           <div className="absolute top-4 right-4 sm:top-8 sm:right-8 z-[110]">
+              <Button variant="secondary" size="icon" onClick={() => setShowScheduleTabs(false)} className="rounded-full bg-black/40 backdrop-blur-md text-brand-gold border border-brand-gold/30 hover:bg-brand-gold hover:text-black w-10 h-10 sm:w-12 sm:h-12 shadow-xl hover:scale-105 active:scale-95 transition-all">
+                 <X className="w-5 h-5 sm:w-6 sm:h-6"/>
+              </Button>
+           </div>
+           
+            <motion.div 
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex-1 flex flex-col p-4 sm:p-10 pt-16 sm:pt-20 overflow-hidden"
+            >
+             <div className="mb-6 sm:mb-10 text-center">
+               <h3 className="text-2xl sm:text-4xl font-black uppercase tracking-[0.2em] text-white italic">PROGRAMME</h3>
+               <p className="text-[10px] sm:text-xs text-brand-gold uppercase tracking-[0.4em] font-black mt-2 opacity-60">Saison Digitale Élite</p>
+             </div>
+
+             <Tabs defaultValue="programme" className="flex-1 flex flex-col h-full overflow-hidden">
+                <TabsList className="grid grid-cols-2 bg-brand-dark-gray/50 border border-brand-border p-1.5 rounded-[16px] mb-6 sm:mb-8 w-full max-w-md mx-auto">
+                  <TabsTrigger value="programme" className="rounded-[12px] h-10 sm:h-14 text-[10px] sm:text-xs font-black uppercase tracking-widest data-[state=active]:bg-brand-gold data-[state=active]:text-black transition-all">Programme</TabsTrigger>
+                  <TabsTrigger value="horaires" className="rounded-[12px] h-10 sm:h-14 text-[10px] sm:text-xs font-black uppercase tracking-widest data-[state=active]:bg-brand-gold data-[state=active]:text-black transition-all">Horaires</TabsTrigger>
+                </TabsList>
+                
+                <TabsContent value="programme" className="flex-1 mt-0 outline-none min-h-0 relative rounded-[24px] sm:rounded-[32px] overflow-hidden bg-brand-dark-gray/30 border border-white/5 flex items-center justify-center">
+                   <ScrollArea className="w-full h-full">
+                     <div className="flex items-center justify-center min-h-full w-full">
+                       <img 
+                         src={config.programMediaUrl || "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=1200&auto=format&fit=crop"} 
+                         alt="Programme visuel" 
+                         onClick={() => setLightboxImage(config.programMediaUrl || "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=1200&auto=format&fit=crop")}
+                         className="w-full h-full object-contain cursor-pointer transition-transform hover:scale-[1.01] active:scale-[0.98] opacity-95" 
+                       />
+                     </div>
+                   </ScrollArea>
+                </TabsContent>
+                
+                <TabsContent value="horaires" className="flex-1 mt-0 outline-none min-h-0 relative rounded-[24px] sm:rounded-[32px] overflow-hidden bg-brand-dark-gray/30 border border-white/5 flex items-center justify-center">
+                   <ScrollArea className="w-full h-full">
+                     <div className="flex items-center justify-center min-h-full w-full">
+                       <img 
+                         src={config.scheduleMediaUrl || "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1200&auto=format&fit=crop"} 
+                         alt="Horaires visuels" 
+                         onClick={() => setLightboxImage(config.scheduleMediaUrl || "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1200&auto=format&fit=crop")}
+                         className="w-full h-full object-contain cursor-pointer transition-transform hover:scale-[1.01] active:scale-[0.98] opacity-95" 
+                       />
+                     </div>
+                   </ScrollArea>
+                </TabsContent>
+             </Tabs>
+            </motion.div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Lightbox Modal */}
+      <Dialog open={!!lightboxImage} onOpenChange={(open) => !open && setLightboxImage(null)}>
+        <DialogContent showCloseButton={false} className="max-w-none w-screen h-screen p-0 m-0 border-none bg-black/98 backdrop-blur-2xl rounded-none flex items-center justify-center z-[300]">
+           <DialogTitle className="sr-only">Aperçu Complet</DialogTitle>
+           
+           <div className="fixed top-6 right-6 sm:top-10 sm:right-10 z-[310]">
+            <Button variant="secondary" size="icon" onClick={() => setLightboxImage(null)} className="rounded-full bg-white/10 text-white border border-white/20 hover:bg-white/30 w-12 h-12 shadow-2xl transition-all">
+              <X className="w-6 h-6"/>
+            </Button>
+          </div>
+
+          <motion.img 
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.3, ease: 'easeOut' }}
+            src={lightboxImage || undefined} 
+            alt="Aperçu Complet" 
+            className="w-full h-full object-contain p-4 sm:p-12"
+          />
+        </DialogContent>
+      </Dialog>
+
+      {/* Coach Fullscreen Modal */}
+      <Dialog open={selectedCoachId !== null} onOpenChange={(open) => !open && setSelectedCoachId(null)}>
+        <DialogContent showCloseButton={false} className="max-w-none w-full h-full sm:w-[94vw] sm:h-[94vh] max-w-full sm:max-w-[94vw] max-h-full sm:max-h-[94vh] p-0 m-0 border-none sm:border sm:border-white/10 bg-black/90 backdrop-blur-xl rounded-none sm:rounded-[32px] flex flex-col overflow-hidden z-[100] shadow-[0_0_100px_rgba(0,0,0,0.8)] sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2">
+           <DialogTitle className="sr-only">Détails Coach</DialogTitle>
+           <DialogDescription className="sr-only">Informations et planning du coach</DialogDescription>
+          
+           <div className="absolute top-4 right-4 sm:top-8 sm:right-8 z-[110]">
+            <Button variant="secondary" size="icon" onClick={() => setSelectedCoachId(null)} className="rounded-full bg-black/40 backdrop-blur-md text-brand-gold border border-brand-gold/30 hover:bg-brand-gold hover:text-black w-12 h-12 shadow-xl hover:scale-105 active:scale-95 transition-all">
+              <X className="w-6 h-6"/>
+            </Button>
+          </div>
+
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="flex-1 w-full h-full overflow-hidden"
+          >
+            {COACHES.filter(c => c.id === selectedCoachId).map(coach => (
+              <div key={coach.id} className="w-full h-full flex flex-col md:flex-row relative">
+                {/* ONOA Watermark for Branding */}
+                <div className="absolute top-8 left-8 z-20 opacity-20 pointer-events-none hidden sm:block">
+                  <img src={config.logoUrl || undefined} alt="ONOA" className="w-24 object-contain brightness-0 invert" />
+                </div>
+
+                {/* Image Side */}
+                <div className="relative w-full h-[45vh] md:w-5/12 md:h-full flex-shrink-0">
+                  <img src={coach.avatar} alt={coach.name} className="w-full h-full object-cover filter grayscale contrast-110 opacity-80" />
+                  <div className="absolute inset-x-0 bottom-0 h-32 md:h-full md:inset-y-0 md:right-0 md:w-32 bg-gradient-to-t md:bg-gradient-to-r from-black via-black/80 to-transparent" />
+                </div>
+                
+                {/* Content Side */}
+                <div className="flex-1 overflow-y-auto no-scrollbar relative w-full h-full z-10 md:w-7/12 bg-black md:bg-transparent">
+                  <div className="p-6 pt-0 sm:p-10 md:p-16 lg:p-24 flex flex-col justify-end md:justify-center min-h-max md:min-h-full pb-32 sm:pb-10">
+                    <div className="-mt-20 md:mt-0 relative z-10 mb-8 md:mb-12">
+                      <h2 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-black text-white uppercase tracking-tighter leading-none mb-4 md:mb-6 drop-shadow-lg italic">{coach.name}</h2>
+                      <p className="text-brand-gold uppercase tracking-[0.3em] font-black text-xs sm:text-sm lg:text-base border-l-2 border-brand-gold pl-4 ml-1">{coach.specialty}</p>
+                    </div>
+                    
+                    {coach.description && (
+                      <p className="text-white/60 text-sm md:text-base lg:text-lg leading-relaxed max-w-2xl font-medium mb-12">
+                        {coach.description}
+                      </p>
+                    )}
+
+                    <div className="space-y-12 max-w-2xl">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 lg:gap-12">
+                         {/* Required Activities */}
+                         <div>
+                           <h4 className="text-[10px] sm:text-xs uppercase tracking-[0.3em] text-white/50 mb-4 font-bold flex items-center gap-2">
+                             <div className="w-1.5 h-1.5 rounded-full bg-brand-gold" />
+                             Expertise
+                           </h4>
+                           <div className="flex flex-wrap gap-2">
+                             {coach.activities.map(act => (
+                               <Badge key={act} variant="outline" className="border-brand-gold/30 text-brand-gold bg-brand-gold/5 py-2 px-4 text-[10px] md:text-xs uppercase font-black tracking-widest rounded-xl">
+                                 {act}
+                               </Badge>
+                             ))}
+                           </div>
+                         </div>
+
+                         {/* Sessions */}
+                         <div>
+                           <h4 className="text-[10px] sm:text-xs uppercase tracking-[0.3em] text-white/50 mb-4 font-bold flex items-center gap-2">
+                             <div className="w-1.5 h-1.5 rounded-full bg-brand-gold" />
+                             Sessions
+                           </h4>
+                           <div className="space-y-3">
+                             {coach.schedules.map((sch, i) => (
+                               <div key={i} className="flex justify-between items-center text-[10px] sm:text-xs bg-white/5 border border-white/10 px-4 py-3 md:py-4 rounded-xl hover:border-brand-gold/30 transition-all">
+                                  <div className="flex items-center gap-3 w-full">
+                                    <span className="text-white font-black uppercase tracking-widest w-16 shrink-0">{sch.day}</span>
+                                    <span className="text-white/20 shrink-0">•</span>
+                                    <span className="text-white/80 font-bold uppercase tracking-tight truncate">{sch.class}</span>
+                                  </div>
+                               </div>
+                             ))}
+                           </div>
+                         </div>
+                      </div>
+
+                       {/* Action Buttons - Fixed at bottom on mobile */}
+                       <div className="fixed bottom-0 left-0 right-0 p-4 sm:p-0 sm:relative sm:flex sm:flex-row gap-4 pt-8 md:pt-12 border-t border-white/5 sm:mt-12 sm:pb-0 bg-black/80 backdrop-blur-lg sm:bg-transparent sm:backdrop-blur-none z-20">
+                        <Button 
+                          onClick={() => {
+                            setSelectedCoachId(null);
+                            onStart();
+                          }}
+                          className="w-full sm:flex-1 bg-[#F4E7D3] hover:bg-white text-black uppercase tracking-[0.2em] font-black rounded-2xl h-16 sm:h-20 text-xs sm:text-sm border border-transparent shadow-lg transition-all flex items-center justify-center gap-3 group active:scale-95 mb-3 sm:mb-0"
+                        >
+                           Réserver
+                        </Button>
+                        <Button 
+                          variant="outline"
+                          onClick={() => window.open(`https://wa.me/2250172501137?text=${encodeURIComponent(`Bonjour, je souhaite réserver une séance avec le coach ${coach.name}`)}`, '_blank')}
+                          className="w-full sm:flex-1 bg-transparent border border-brand-gold/50 text-brand-gold hover:bg-brand-gold hover:text-black uppercase tracking-[0.2em] font-black rounded-2xl h-16 sm:h-20 text-xs sm:text-sm transition-all shadow-lg flex items-center justify-center gap-3 active:scale-95"
+                        >
+                           <svg viewBox="0 0 24 24" className="w-6 h-6 fill-current drop-shadow-md">
+                             <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/>
+                           </svg>
+                           <span className="shrink-0">WhatsApp</span>
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </motion.div>
+        </DialogContent>
+      </Dialog>
+
+          </div>
+  );
+}
