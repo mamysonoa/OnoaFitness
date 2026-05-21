@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,6 +22,41 @@ const ROLES: { id: UserRole; label: string; icon: string }[] = [
   { id: 'support', label: 'Assistance', icon: '🎧' },
 ];
 
+const TYPEWRITER_PHRASES = ["Commençons l'expérience.", "Prenons contact.", "Rejoignez l'élite ONOA."];
+
+const Typewriter = React.memo(({ phrases }: { phrases: string[] }) => {
+  const [text, setText] = useState('');
+  const [phraseIndex, setPhraseIndex] = useState(0);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  useEffect(() => {
+    const current = phrases[phraseIndex];
+    let timeout: any;
+    if (isDeleting) {
+      if (text.length > 0) {
+        timeout = setTimeout(() => setText(current.substring(0, text.length - 1)), 40);
+      } else {
+        setIsDeleting(false);
+        setPhraseIndex((prev) => (prev + 1) % phrases.length);
+      }
+    } else {
+      if (text.length < current.length) {
+        timeout = setTimeout(() => setText(current.substring(0, text.length + 1)), 80);
+      } else {
+        timeout = setTimeout(() => setIsDeleting(true), 2500);
+      }
+    }
+    return () => clearTimeout(timeout);
+  }, [text, isDeleting, phraseIndex, phrases]);
+
+  return (
+    <span className="inline-block relative">
+      {text}
+      <span className="absolute -right-3 top-0 bottom-0 w-1.5 bg-brand-gold animate-pulse" />
+    </span>
+  );
+});
+
 export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingFormProps) {
   const [step, setStep] = useState(1);
   const [showEmail, setShowEmail] = useState(false);
@@ -29,7 +64,7 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
     fullName: '',
     whatsapp: '',
     email: '',
-    gender: 'femme',
+    gender: '' as any,
     age: '20/Mai/2000',
     goals: {
       primary: '' as any,
@@ -55,40 +90,8 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
   const isStep1Valid = 
     (formData.fullName?.trim() || '').length >= 3 && 
     /^[a-zA-ZÀ-ÿ\s-]+$/.test(formData.fullName || '') && 
-    /^\d{10}$/.test(formData.whatsapp || '');
-
-  const Typewriter = ({ phrases }: { phrases: string[] }) => {
-    const [text, setText] = useState('');
-    const [phraseIndex, setPhraseIndex] = useState(0);
-    const [isDeleting, setIsDeleting] = useState(false);
-
-    useEffect(() => {
-      const current = phrases[phraseIndex];
-      let timeout: any;
-      if (isDeleting) {
-        if (text.length > 0) {
-          timeout = setTimeout(() => setText(current.substring(0, text.length - 1)), 40);
-        } else {
-          setIsDeleting(false);
-          setPhraseIndex((prev) => (prev + 1) % phrases.length);
-        }
-      } else {
-        if (text.length < current.length) {
-          timeout = setTimeout(() => setText(current.substring(0, text.length + 1)), 80);
-        } else {
-          timeout = setTimeout(() => setIsDeleting(true), 2500);
-        }
-      }
-      return () => clearTimeout(timeout);
-    }, [text, isDeleting, phraseIndex, phrases]);
-
-    return (
-      <span className="inline-block relative">
-        {text}
-        <span className="absolute -right-3 top-0 bottom-0 w-1.5 bg-brand-gold animate-pulse" />
-      </span>
-    );
-  };
+    /^\d{10}$/.test(formData.whatsapp || '') && 
+    formData.gender !== '';
   
   const AgePicker = () => {
     const days = Array.from({ length: 31 }, (_, i) => (i + 1).toString().padStart(2, '0'));
@@ -179,7 +182,7 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
           <motion.div key="step1" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="space-y-6 sm:space-y-8 bg-brand-dark-gray border border-brand-border p-6 sm:p-10 rounded-[32px] shadow-2xl">
             <div className="space-y-1 text-center min-h-[4rem]">
               <h2 className="text-xl sm:text-2xl font-bold text-white leading-tight">
-                <Typewriter phrases={["Commençons l'expérience.", "Prenons contact.", "Rejoignez l'élite ONOA."]} />
+                <Typewriter phrases={TYPEWRITER_PHRASES} />
               </h2>
             </div>
             
