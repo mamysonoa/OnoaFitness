@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
-import { ChevronRight, Menu, Share2, Instagram, Globe, MapPin, Camera, Link2, MessageCircle, Facebook, Video, PlayCircle, X, QrCode } from 'lucide-react';
+import { ChevronRight, Menu, Share2, Instagram, Globe, MapPin, Camera, Link2, MessageCircle, Facebook, Video, PlayCircle, X, QrCode, Download } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
@@ -24,6 +24,26 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [selectedCoachId, setSelectedCoachId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [installPromptEvent, setInstallPromptEvent] = useState<any>(null);
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setInstallPromptEvent(e);
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+  }, []);
+
+  const handleInstallClick = async () => {
+    if (!installPromptEvent) return;
+    installPromptEvent.prompt();
+    const { outcome } = await installPromptEvent.userChoice;
+    if (outcome === 'accepted') {
+      setInstallPromptEvent(null);
+    }
+  };
 
   const logoAlignmentClass = {
     left: 'justify-start',
@@ -75,7 +95,6 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
                         <PlayCircle className="w-4 h-4" />
                         Voir Programme
                       </Button>
-                      <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-gold opacity-60 px-1">Planning Hebdomadaire</h3>
                     </div>
                     
                     <ScrollArea className="h-[350px] rounded-[16px] border border-brand-border bg-brand-dark-gray/30 w-full">
@@ -88,7 +107,9 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
                             </div>
                             <div className="flex justify-between items-center border-t border-white/5 pt-2">
                               <span className="text-[11px] sm:text-[13px] font-black text-white uppercase tracking-tight truncate mr-2">{session.class}</span>
-                              <span className="text-[8px] sm:text-[9px] font-black uppercase text-brand-cream/70 tracking-widest shrink-0 text-right">{session.coach}</span>
+                              <span className="text-[8px] sm:text-[9px] font-black uppercase text-brand-cream/70 tracking-widest shrink-0 text-right">
+                                {session.coach.toLowerCase().startsWith('coach') ? session.coach : `Coach ${session.coach}`}
+                              </span>
                             </div>
                           </div>
                         ))}
@@ -107,7 +128,9 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
                         >
                           <img src={coach.avatar} alt={coach.name} className="w-12 h-12 rounded-full border border-brand-gold/20 object-cover shrink-0" />
                           <div className="flex-1 min-w-0">
-                            <p className="font-bold text-white text-sm truncate group-hover:text-brand-gold transition-colors">{coach.name}</p>
+                            <p className="font-bold text-white text-sm truncate group-hover:text-brand-gold transition-colors">
+                              {coach.name.toLowerCase().startsWith('coach') ? coach.name : `Coach ${coach.name}`}
+                            </p>
                             <p className="text-[9px] uppercase tracking-widest text-brand-gold mt-1 truncate">{coach.activities.join(', ')}</p>
                             <p className="text-[9px] uppercase tracking-widest opacity-50 truncate mt-0.5">{coach.schedules.map(s => s.day).join(', ')}</p>
                           </div>
@@ -161,6 +184,12 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
                 <div className="space-y-4">
                   <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-gold opacity-60">Partager ONOA</h3>
                   <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2 -mx-2 px-2">
+                    {installPromptEvent && (
+                      <button onClick={handleInstallClick} className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-brand-gold/10 border border-brand-gold/30 flex flex-col justify-center items-center gap-1 hover:border-brand-gold hover:bg-brand-gold/20 transition-colors">
+                        <Download className="w-5 h-5 text-brand-gold" />
+                        <span className="text-[8px] uppercase font-bold text-brand-gold">Installer</span>
+                      </button>
+                    )}
                     <button onClick={handleNativeShare} className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-brand-dark-gray border border-brand-border flex flex-col justify-center items-center gap-1 hover:border-brand-gold transition-colors">
                       <Share2 className="w-5 h-5 text-white" />
                       <span className="text-[8px] uppercase font-bold text-white/50">Partager</span>
@@ -260,13 +289,13 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
           transition={{ delay: 0.3, duration: 0.8 }}
           className="text-center space-y-6 sm:space-y-8 w-full max-w-full px-4"
         >
-          <h1 className="text-[clamp(1.8rem,7vw,5rem)] font-extrabold text-white leading-tight tracking-[0.2em] uppercase">
+          <h1 className="text-[clamp(1.8rem,9vw,5rem)] font-extrabold text-white leading-tight tracking-[0.2em] uppercase">
             <span className="whitespace-nowrap">VOTRE ÉLITE</span> <br />
-            <span className="text-brand-gold italic whitespace-normal sm:whitespace-nowrap">FITNESS DIGITALE</span>
+            <span className="text-brand-gold italic whitespace-nowrap">FITNESS</span>
           </h1>
           <div className="h-1.5 w-16 bg-brand-gold mx-auto rounded-full" />
-          <p className="text-muted-foreground text-[clamp(0.6rem,1.5vw,1rem)] max-w-2xl mx-auto uppercase tracking-[0.3em] opacity-60 font-bold">
-            Abidjan • Élite Wellness Club
+          <p className="text-brand-cream/80 text-[clamp(0.5rem,2.5vw,1rem)] sm:whitespace-nowrap sm:mx-auto max-w-2xl mx-auto uppercase tracking-[0.2em] sm:tracking-[0.3em] font-bold">
+            Rejoignez notre club et obtenez des séances offertes
           </p>
         </motion.div>
 
