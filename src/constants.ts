@@ -102,6 +102,7 @@ export const DEFAULT_CONFIG = {
   logoSize: 120,
   logoAlignment: 'center' as const,
   virtualTourUrl: 'https://my.matterport.com/show/?m=example', // Placeholder for 3dvista/matterport
+  virtualTourUrlSpa: 'https://aliceblue-rabbit-501531.hostingersite.com/onoa/onoaspa/',
   guideUrl: '', // Add link to guide here
   programMediaUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=1200&auto=format&fit=crop',
   scheduleMediaUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1200&auto=format&fit=crop',
