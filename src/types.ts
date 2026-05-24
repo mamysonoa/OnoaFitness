@@ -33,15 +33,30 @@ export interface ScheduleItem {
   coach: string;
 }
 
+export interface MediaItem {
+  format: '16:9' | '1:1' | '9:16';
+  type: 'video' | 'photo';
+  title: string;
+  category: string;
+  duration: string;
+  url: string;
+}
+
 export interface AppConfig {
   logoUrl: string;
   logoSize: number;
   logoAlignment: 'left' | 'center' | 'right';
   virtualTourUrl: string;
+  virtualTourUrlSpa?: string;
   guideUrl?: string;
   programMediaUrl?: string;
   scheduleMediaUrl?: string;
+  programModalTitle?: string;
+  programModalSubtitle?: string;
+  programTabTitle?: string;
+  scheduleTabTitle?: string;
   schedule?: ScheduleItem[];
+  mediaItems?: MediaItem[];
 }
 
 export interface Coach {
