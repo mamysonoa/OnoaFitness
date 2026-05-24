@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
-import { ChevronRight, Menu, Share2, Instagram, Globe, MapPin, Camera, Link2, MessageCircle, Facebook, Video, PlayCircle, X, QrCode, Download } from 'lucide-react';
+import { ChevronRight, Menu, Share2, Instagram, Globe, MapPin, Camera, Link2, MessageCircle, Facebook, Video, PlayCircle, X, QrCode, Download, Map } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { COACHES } from '@/constants';
+import { COACHES, DEFAULT_CONFIG } from '@/constants';
 import { AppConfig } from '@/types';
 import { QRCodeCanvas } from 'qrcode.react';
 
@@ -21,11 +21,13 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
   const [showTour, setShowTour] = useState(false);
   const [showMedia, setShowMedia] = useState(false);
   const [showScheduleTabs, setShowScheduleTabs] = useState(false);
-  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+  const [showFullMap, setShowFullMap] = useState(false);
+  const [lightboxItem, setLightboxItem] = useState<any | null>(null);
   const [selectedCoachId, setSelectedCoachId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [mediaType, setMediaType] = useState<'photos' | 'videos'>('videos');
   const [installPromptEvent, setInstallPromptEvent] = useState<any>(null);
+  const [showInstallInstructions, setShowInstallInstructions] = useState(false);
 
   useEffect(() => {
     const handleBeforeInstallPrompt = (e: Event) => {
@@ -38,11 +40,14 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
   }, []);
 
   const handleInstallClick = async () => {
-    if (!installPromptEvent) return;
-    installPromptEvent.prompt();
-    const { outcome } = await installPromptEvent.userChoice;
-    if (outcome === 'accepted') {
-      setInstallPromptEvent(null);
+    if (installPromptEvent) {
+      installPromptEvent.prompt();
+      const { outcome } = await installPromptEvent.userChoice;
+      if (outcome === 'accepted') {
+        setInstallPromptEvent(null);
+      }
+    } else {
+      setShowInstallInstructions(true);
     }
   };
 
@@ -185,12 +190,10 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
                 <div className="space-y-4">
                   <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-gold opacity-60">Partager ONOA</h3>
                   <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2 -mx-2 px-2">
-                    {installPromptEvent && (
-                      <button onClick={handleInstallClick} className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-brand-gold/10 border border-brand-gold/30 flex flex-col justify-center items-center gap-1 hover:border-brand-gold hover:bg-brand-gold/20 transition-colors">
-                        <Download className="w-5 h-5 text-brand-gold" />
-                        <span className="text-[8px] uppercase font-bold text-brand-gold">Installer</span>
-                      </button>
-                    )}
+                    <button onClick={handleInstallClick} className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-brand-gold/10 border border-brand-gold/30 flex flex-col justify-center items-center gap-1 hover:border-brand-gold hover:bg-brand-gold/20 transition-all hover:scale-105 active:scale-95">
+                      <Download className="w-5 h-5 text-brand-gold" />
+                      <span className="text-[8px] uppercase font-bold text-brand-gold">Installer</span>
+                    </button>
                     <button onClick={handleNativeShare} className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-brand-dark-gray border border-brand-border flex flex-col justify-center items-center gap-1 hover:border-brand-gold transition-colors">
                       <Share2 className="w-5 h-5 text-white" />
                       <span className="text-[8px] uppercase font-bold text-white/50">Partager</span>
@@ -237,7 +240,9 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
               </div>
               
               {/* Edge-to-edge layout for the Map */}
-              <div className="w-full h-[350px] border-t border-brand-border mt-4 bg-brand-dark-gray flex items-center justify-center relative overflow-hidden">
+              <div 
+                className="w-full h-[280px] sm:h-[350px] border-t border-brand-border mt-4 bg-brand-dark-gray relative overflow-hidden group/map"
+              >
                 <iframe 
                   src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3972.404420969358!2d-3.9609456999999995!3d5.355094900000001!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xfc1934453ed848f%3A0x155537510bf7a818!2sOnoa%20Spa%20et%20Fitness!5e0!3m2!1sfr!2sci!4v1779222950339!5m2!1sfr!2sci" 
                   width="100%" 
@@ -248,6 +253,17 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
                   referrerPolicy="no-referrer-when-downgrade"
                   className="filter grayscale contrast-125 opacity-80 absolute inset-0 z-10"
                 />
+                
+                {/* Absolute Golden Notch glued to center-left of the map */}
+                <button 
+                  onClick={() => setShowFullMap(true)}
+                  className="absolute left-0 top-1/2 -translate-y-1/2 z-30 bg-brand-gold text-black py-4 px-2.5 rounded-r-[12px] shadow-2xl flex flex-col items-center gap-1.5 cursor-pointer hover:bg-white hover:pl-4 transition-all group/notch border-y border-r border-black/10 active:scale-95"
+                >
+                  <Map className="w-4 h-4 text-black font-black" />
+                  <span className="text-[8px] font-black tracking-widest uppercase [writing-mode:vertical-lr] text-black">Agrandir</span>
+                </button>
+
+                <div className="absolute inset-0 z-20 bg-black/10 pointer-events-none" />
               </div>
             </ScrollArea>
           </SheetContent>
@@ -313,6 +329,7 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
             Accès Membre
             <ChevronRight className="ml-2 sm:ml-4 w-5 h-5 sm:w-6 sm:h-6 text-brand-gold" />
           </Button>
+
           <p className="text-[0.55rem] sm:text-[0.7rem] text-center text-muted-foreground mt-4 sm:mt-6 uppercase tracking-[0.4em] opacity-40 font-black landscape:mt-3">
             Moins de 20 secondes pour commencer
           </p>
@@ -325,70 +342,35 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
 
       {/* 360 Tour Modal */}
       <Dialog open={showTour} onOpenChange={setShowTour}>
-        <DialogContent showCloseButton={false} className="w-full h-full sm:w-[94vw] sm:h-[94vh] max-w-full sm:max-w-[94vw] max-h-full sm:max-h-[94vh] p-0 m-0 border-none sm:border sm:border-white/10 bg-black/95 backdrop-blur-xl rounded-none sm:rounded-[32px] overflow-hidden z-[100] sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2">
+        <DialogContent showCloseButton={false} className="w-full h-full sm:w-[92vw] sm:h-[88vh] md:max-w-[1200px] md:max-h-[800px] xl:max-w-[1400px] xl:max-h-[850px] p-0 m-0 border-none sm:border sm:border-white/10 bg-black/95 backdrop-blur-xl rounded-none sm:rounded-[32px] overflow-hidden z-[100] sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2">
           <DialogTitle className="sr-only">Visite 360°</DialogTitle>
-          <div className="absolute top-4 right-4 sm:top-8 sm:right-8 z-[110]">
-            <Button variant="secondary" size="icon" onClick={() => setShowTour(false)} className="rounded-full bg-black/40 backdrop-blur-md text-brand-gold border border-brand-gold/30 hover:bg-brand-gold hover:text-black w-10 h-10 sm:w-12 sm:h-12 shadow-xl hover:scale-105 active:scale-95 transition-all">
+          <div className="absolute top-4 right-4 sm:top-6 sm:right-6 md:top-8 md:right-8 z-[110]">
+            <Button variant="secondary" size="icon" onClick={() => setShowTour(false)} className="rounded-full bg-brand-gold text-black border-none hover:bg-white hover:text-black w-10 h-10 sm:w-12 sm:h-12 shadow-2xl hover:scale-110 active:scale-90 transition-all">
               <X className="w-5 h-5 sm:w-6 sm:h-6"/>
             </Button>
           </div>
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="w-full h-full"
-          >
-            <Tabs defaultValue="fitness" className="w-full h-full flex flex-col relative">
-              <div className="absolute top-4 sm:top-8 left-1/2 -translate-x-1/2 z-[110]">
-                <TabsList className="grid grid-cols-2 bg-black/60 backdrop-blur-xl border border-white/10 p-1 rounded-full h-auto gap-1">
-                  <TabsTrigger value="fitness" className="rounded-full text-[10px] uppercase font-bold tracking-widest data-[state=active]:bg-brand-gold data-[state=active]:text-black text-white/60 py-2.5 px-6 transition-all">
-                    Fitness
-                  </TabsTrigger>
-                  <TabsTrigger value="spa" className="rounded-full text-[10px] uppercase font-bold tracking-widest data-[state=active]:bg-brand-gold data-[state=active]:text-black text-white/60 py-2.5 px-6 transition-all">
-                    SPA
-                  </TabsTrigger>
-                </TabsList>
-              </div>
-
-              <TabsContent value="fitness" className="m-0 flex-1 w-full h-full outline-none">
-                <iframe 
-                  src={config.virtualTourUrl || undefined} 
-                  className="w-full h-full border-none"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </TabsContent>
-              <TabsContent value="spa" className="m-0 flex-1 w-full h-full outline-none">
-                <iframe 
-                  src={config.virtualTourUrlSpa || undefined} 
-                  className="w-full h-full border-none"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </TabsContent>
-            </Tabs>
-          </motion.div>
+          <div className="w-full h-full">
+            <iframe 
+              src={config.virtualTourUrlSpa || config.virtualTourUrl || undefined} 
+              className="w-full h-full border-none"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+            />
+          </div>
         </DialogContent>
       </Dialog>
 
       {/* Media Modal */}
       <Dialog open={showMedia} onOpenChange={setShowMedia}>
-        <DialogContent showCloseButton={false} className="w-full h-full sm:w-[94vw] sm:h-[94vh] max-w-full sm:max-w-[94vw] max-h-full sm:max-h-[94vh] p-0 m-0 border-none sm:border sm:border-white/10 bg-black/95 backdrop-blur-xl rounded-none sm:rounded-[32px] overflow-hidden z-[100] sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2">
+        <DialogContent showCloseButton={false} className="w-full h-full sm:w-[92vw] sm:h-[88vh] md:max-w-[1250px] md:max-h-[820px] xl:max-w-[1450px] xl:max-h-[880px] p-0 m-0 border-none sm:border sm:border-white/10 bg-black/95 backdrop-blur-xl rounded-none sm:rounded-[32px] overflow-hidden z-[100] sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2">
           <DialogTitle className="sr-only">Vidéos & Médias</DialogTitle>
-          <div className="absolute top-4 right-4 sm:top-8 sm:right-8 z-[110]">
-            <Button variant="secondary" size="icon" onClick={() => setShowMedia(false)} className="rounded-full bg-black/40 backdrop-blur-md text-brand-gold border border-brand-gold/30 hover:bg-brand-gold hover:text-black w-10 h-10 sm:w-12 sm:h-12 shadow-xl hover:scale-105 active:scale-95 transition-all">
+          <div className="absolute top-4 right-4 sm:top-6 sm:right-6 md:top-8 md:right-8 z-[110]">
+            <Button variant="secondary" size="icon" onClick={() => setShowMedia(false)} className="rounded-full bg-brand-gold text-black border-none hover:bg-white hover:text-black w-10 h-10 sm:w-12 sm:h-12 shadow-2xl hover:scale-110 active:scale-90 transition-all">
               <X className="w-5 h-5 sm:w-6 sm:h-6"/>
             </Button>
           </div>
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="w-full h-full flex flex-col p-6 sm:p-12"
-          >
-            <div className="mb-6 sm:mb-8 text-center">
-              <h3 className="text-2xl sm:text-4xl font-black uppercase tracking-[0.2em] text-white italic">MÉDIAS <span className="text-brand-gold">EXCLUSIFS</span></h3>
-              <p className="text-[10px] sm:text-xs text-brand-gold uppercase tracking-[0.4em] font-black mt-2 opacity-60">Immersion ONOA Experience</p>
-            </div>
-
+          
+          <div className="w-full h-full flex flex-col p-6 sm:p-12 pt-16 sm:pt-20">
             {/* Toggle Photos/Videos */}
             <div className="flex justify-center mb-6 sm:mb-8 shrink-0">
               <div className="flex bg-brand-dark-gray/50 border border-white/5 rounded-full p-1">
@@ -428,36 +410,36 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
                 <TabsContent key={layout.value} value={layout.value} className="flex-1 m-0 mt-0 outline-none min-h-0">
                   <ScrollArea className="w-full h-full">
                     <div className={`grid grid-cols-2 ${layout.maxCols} gap-4 sm:gap-6 pb-10`}>
-                      {[
-                        // 16:9
-                        { format: "16:9", type: "video", title: "Transformation Élite", category: "Vidéo", duration: "1:24", url: "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=800" },
-                        { format: "16:9", type: "video", title: "Lounge & Wellness", category: "Ambiance", duration: "0:45", url: "https://images.unsplash.com/photo-1540497077202-7c8a3999166f?q=80&w=800" },
-                        { format: "16:9", type: "video", title: "Coaching Signature", category: "Review", duration: "2:10", url: "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=800" },
-                        { format: "16:9", type: "photo", title: "Façade ONOA", category: "Lieu", duration: "HD", url: "https://images.unsplash.com/photo-1574629810360-7efbbe195018?q=80&w=800" },
-                        { format: "16:9", type: "photo", title: "Espace Musculation", category: "Équipement", duration: "HD", url: "https://images.unsplash.com/photo-1593079831268-3381b0db4a77?q=80&w=800" },
-                        
-                        // 1:1
-                        { format: "1:1", type: "video", title: "Short Burst", category: "Drill", duration: "0:15", url: "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=80&w=800" },
-                        { format: "1:1", type: "photo", title: "Coach Sergius", category: "Portrait", duration: "HD", url: "https://images.unsplash.com/photo-1561044824-3c7250917631?q=80&w=800" },
-                        { format: "1:1", type: "photo", title: "Nutrition Shot", category: "Lifestyle", duration: "HD", url: "https://images.unsplash.com/photo-1490645935967-10de6ba17061?q=80&w=800" },
-                        { format: "1:1", type: "photo", title: "Accessoires Expert", category: "Détail", duration: "HD", url: "https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?q=80&w=800" },
-                        
-                        // 9:16
-                        { format: "9:16", type: "video", title: "Reel ONOA", category: "Social", duration: "0:30", url: "https://images.unsplash.com/photo-1576678927484-cc907957088c?q=80&w=800" },
-                        { format: "9:16", type: "photo", title: "Story Workout", category: "Action", duration: "HD", url: "https://images.unsplash.com/photo-1518310383802-640c2de311b2?q=80&w=800" },
-                        { format: "9:16", type: "photo", title: "Elite View", category: "Ambiance", duration: "HD", url: "https://images.unsplash.com/photo-1579758629938-03607297fbb2?q=80&w=800" },
-                      ]
+                      {(config.mediaItems || DEFAULT_CONFIG.mediaItems || [])
                       .filter(item => item.format === layout.value && (mediaType === 'photos' ? item.type === 'photo' : item.type === 'video'))
                       .map((item, idx) => (
                         <motion.div 
                           key={idx}
                           whileHover={{ y: -5 }}
-                          onClick={() => setLightboxImage(item.url)}
-                          className={`group relative ${layout.aspect} rounded-2xl overflow-hidden border border-white/10 bg-brand-dark-gray cursor-pointer`}
+                          onClick={() => setLightboxItem(item)}
+                          className={`group relative ${layout.aspect} overflow-hidden border border-white/10 bg-brand-dark-gray cursor-pointer`}
+                          style={{ borderRadius: '4%' }}
                         >
-                          <img src={item.url} alt={item.title} className="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-                          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                          {item.type === 'video' ? (
+                            <video 
+                              src={item.url} 
+                              muted 
+                              loop 
+                              playsInline 
+                              autoPlay
+                              className="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" 
+                              style={{ borderRadius: '4%' }}
+                            />
+                          ) : (
+                            <img 
+                              src={item.url} 
+                              alt={item.title} 
+                              className="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" 
+                              style={{ borderRadius: '4%' }}
+                            />
+                          )}
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
+                          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
                             <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-brand-gold flex items-center justify-center shadow-2xl scale-75 group-hover:scale-100 transition-transform">
                               {item.type === 'video' ? (
                                 <PlayCircle className="w-6 h-6 sm:w-8 sm:h-8 text-black fill-black/20" />
@@ -466,7 +448,7 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
                               )}
                             </div>
                           </div>
-                          <div className="absolute bottom-4 left-4 right-4">
+                          <div className="absolute bottom-4 left-4 right-4 pointer-events-none">
                             <p className="text-[9px] sm:text-[10px] text-brand-gold font-black uppercase tracking-widest mb-1">{item.category} • {item.duration}</p>
                             <p className="text-white font-bold text-xs sm:text-sm uppercase tracking-tight truncate">{item.title}</p>
                           </div>
@@ -477,26 +459,31 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
                 </TabsContent>
               ))}
             </Tabs>
-          </motion.div>
+          </div>
         </DialogContent>
       </Dialog>
 
       {/* QR Code Fullscreen Modal */}
       <Dialog open={showQRCode} onOpenChange={setShowQRCode}>
-        <DialogContent showCloseButton={false} className="max-w-none w-screen h-screen p-0 m-0 border-none bg-black/95 backdrop-blur-2xl rounded-none flex flex-col items-center justify-center z-[200]">
+        <DialogContent 
+          showCloseButton={false} 
+          className="w-full h-full sm:w-[92vw] sm:h-[88vh] md:max-w-[700px] md:max-h-[700px] p-0 m-0 border-none sm:border sm:border-white/10 bg-black/95 backdrop-blur-2xl rounded-none sm:rounded-[32px] flex flex-col items-center justify-center z-[200] cursor-pointer sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 shadow-2xl"
+          onClick={() => setShowQRCode(false)}
+        >
            <DialogTitle className="sr-only">QR Code ONOA</DialogTitle>
            <DialogDescription className="sr-only">Scannez ce code pour partager l'application</DialogDescription>
            
-           <div className="fixed top-6 right-6 sm:top-10 sm:right-10 z-[210]">
-            <Button variant="secondary" size="icon" onClick={() => setShowQRCode(false)} className="rounded-full bg-white/10 text-white border border-white/20 hover:bg-white/30 w-12 h-12 sm:w-16 sm:h-16 shadow-2xl transition-all active:scale-90">
-              <X className="w-6 h-6 sm:w-8 sm:h-8"/>
+           <div className="absolute top-4 right-4 sm:top-6 sm:right-6 md:top-8 md:right-8 z-[210]" onClick={(e) => e.stopPropagation()}>
+            <Button variant="secondary" size="icon" onClick={() => setShowQRCode(false)} className="rounded-full bg-brand-gold text-black border-none hover:bg-white hover:text-black w-10 h-10 sm:w-12 sm:h-12 shadow-2xl transition-all active:scale-90 flex items-center justify-center">
+              <X className="w-5 h-5 sm:w-6 sm:h-6"/>
             </Button>
           </div>
 
           <motion.div 
             initial={{ opacity: 0, scale: 0.9, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            className="flex flex-col items-center gap-12 p-8"
+            className="flex flex-col items-center gap-12 p-8 cursor-default"
+            onClick={(e) => e.stopPropagation()}
           >
             <div className="bg-white p-8 rounded-[32px] shadow-[0_0_80px_rgba(255,255,255,0.1)]">
               <QRCodeCanvas 
@@ -530,21 +517,17 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
 
       {/* Schedule Tabs Modal */}
       <Dialog open={showScheduleTabs} onOpenChange={setShowScheduleTabs}>
-        <DialogContent showCloseButton={false} className="w-full h-full sm:w-[94vw] sm:h-[94vh] max-w-none p-0 m-0 border-none sm:border sm:border-white/10 bg-black/95 backdrop-blur-xl rounded-none sm:rounded-[32px] flex flex-col overflow-hidden z-[100] shadow-[0_0_100px_rgba(0,0,0,0.8)] sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2">
+        <DialogContent showCloseButton={false} className="w-full h-full sm:w-[92vw] sm:h-[88vh] md:max-w-[1200px] md:max-h-[800px] xl:max-w-[1400px] xl:max-h-[850px] p-0 m-0 border-none sm:border sm:border-white/10 bg-black/95 backdrop-blur-xl rounded-none sm:rounded-[32px] flex flex-col overflow-hidden z-[100] shadow-[0_0_100px_rgba(0,0,0,0.8)] sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2">
            <DialogTitle className="sr-only">Planning Hebdomadaire</DialogTitle>
            <DialogDescription className="sr-only">Programme et Horaires</DialogDescription>
            
-           <div className="absolute top-4 right-4 sm:top-8 sm:right-8 z-[110]">
-              <Button variant="secondary" size="icon" onClick={() => setShowScheduleTabs(false)} className="rounded-full bg-black/40 backdrop-blur-md text-brand-gold border border-brand-gold/30 hover:bg-brand-gold hover:text-black w-10 h-10 sm:w-12 sm:h-12 shadow-xl hover:scale-105 active:scale-95 transition-all">
+           <div className="absolute top-4 right-4 sm:top-6 sm:right-6 md:top-8 md:right-8 z-[110]">
+              <Button variant="secondary" size="icon" onClick={() => setShowScheduleTabs(false)} className="rounded-full bg-brand-gold text-black border-none hover:bg-white hover:text-black w-10 h-10 sm:w-12 sm:h-12 shadow-2xl hover:scale-110 active:scale-90 transition-all flex items-center justify-center">
                  <X className="w-5 h-5 sm:w-6 sm:h-6"/>
               </Button>
            </div>
            
-            <motion.div 
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="flex-1 flex flex-col p-4 sm:p-10 pt-16 sm:pt-20 overflow-hidden"
-            >
+           <div className="flex-1 flex flex-col p-4 sm:p-10 pt-16 sm:pt-20 overflow-hidden">
              <Tabs defaultValue="programme" className="flex-1 flex flex-col h-full overflow-hidden">
                 <TabsList className="grid grid-cols-2 bg-transparent border-none p-0 rounded-[16px] mb-6 sm:mb-8 w-full max-w-md mx-auto gap-3">
                   <TabsTrigger 
@@ -567,7 +550,7 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
                        <img 
                          src={config.programMediaUrl || "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=1200&auto=format&fit=crop"} 
                          alt="Programme visuel" 
-                         onClick={() => setLightboxImage(config.programMediaUrl || "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=1200&auto=format&fit=crop")}
+                         onClick={() => setLightboxItem({ type: 'photo', url: config.programMediaUrl || "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=1200&auto=format&fit=crop", title: "Programme" })}
                          className="max-h-[60vh] sm:max-h-[68vh] w-auto max-w-full object-contain cursor-pointer transition-transform hover:scale-[1.01] active:scale-[0.98] opacity-95 rounded-[12px] sm:rounded-[20px]" 
                        />
                      </div>
@@ -580,48 +563,140 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
                        <img 
                          src={config.scheduleMediaUrl || "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1200&auto=format&fit=crop"} 
                          alt="Horaires visuels" 
-                         onClick={() => setLightboxImage(config.scheduleMediaUrl || "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1200&auto=format&fit=crop")}
+                         onClick={() => setLightboxItem({ type: 'photo', url: config.scheduleMediaUrl || "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1200&auto=format&fit=crop", title: "Horaires" })}
                          className="max-h-[60vh] sm:max-h-[68vh] w-auto max-w-full object-contain cursor-pointer transition-transform hover:scale-[1.01] active:scale-[0.98] opacity-95 rounded-[12px] sm:rounded-[20px]" 
                        />
                      </div>
                    </ScrollArea>
                 </TabsContent>
              </Tabs>
-            </motion.div>
+           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Map Enlargement Modal */}
+      <Dialog open={showFullMap} onOpenChange={setShowFullMap}>
+        <DialogContent showCloseButton={false} className="w-full h-full sm:w-[92vw] sm:h-[88vh] md:max-w-[1200px] md:max-h-[800px] xl:max-w-[1400px] xl:max-h-[850px] p-0 m-0 border-none sm:border sm:border-white/10 bg-black rounded-none sm:rounded-[32px] overflow-hidden z-[400] sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2">
+           <DialogTitle className="sr-only">Localisation ONOA</DialogTitle>
+           <DialogDescription className="sr-only">Carte plein écran</DialogDescription>
+           
+           <div className="absolute top-4 right-4 sm:top-6 sm:right-6 md:top-8 md:right-8 z-[410]">
+              <Button 
+                variant="secondary" 
+                size="icon" 
+                onClick={() => setShowFullMap(false)} 
+                className="rounded-full bg-brand-gold text-black border-none hover:bg-white hover:text-black w-10 h-10 sm:w-14 sm:h-14 shadow-2xl hover:scale-110 active:scale-95 transition-all flex items-center justify-center animate-pulse"
+              >
+                 <X className="w-5 h-5 sm:w-7 sm:h-7"/>
+              </Button>
+           </div>
+           
+           <div className="relative w-full h-full flex flex-col sm:flex-row overflow-hidden">
+              {/* Fullscreen Map background */}
+              <div className="absolute inset-0 z-0 w-full h-full">
+                 <iframe 
+                   src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3972.404420969358!2d-3.9609456999999995!3d5.355094900000001!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xfc1934453ed848f%3A0x155537510bf7a818!2sOnoa%20Spa%20et%20Fitness!5e0!3m2!1sfr!2sci!4v1779222950339!5m2!1sfr!2sci" 
+                   width="100%" 
+                   height="100%" 
+                   style={{ border: 0 }} 
+                   allowFullScreen 
+                   loading="lazy"
+                   referrerPolicy="no-referrer-when-downgrade"
+                   className="w-full h-full grayscale-[0.3] contrast-125"
+                 />
+              </div>
+
+              {/* Attrayant Responsive Panel Drawer ("Tiroir") - Fits iMac 27" to iPhone 4s perfectly */}
+              <div className="absolute bottom-0 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:left-8 z-10 w-full sm:w-[350px] max-h-[48vh] sm:max-h-[80vh] flex flex-col bg-black/85 backdrop-blur-2xl border-t sm:border border-white/10 p-5 sm:p-8 rounded-t-[28px] sm:rounded-[28px] shadow-[0_-8px_30px_rgba(0,0,0,0.6)] sm:shadow-[0_20px_50px_rgba(0,0,0,0.8)] shrink-0 overflow-y-auto no-scrollbar transition-transform duration-500">
+                 {/* Drag handle decoration for drawer style on mobile */}
+                 <div className="w-12 h-1.5 bg-white/20 rounded-full mx-auto mb-4 block sm:hidden shrink-0" />
+
+                 <div className="space-y-4 sm:space-y-5">
+                    <div>
+                       <h2 className="text-lg sm:text-2xl font-black text-brand-gold uppercase tracking-widest mb-1 italic">ONOA <span className="text-white">FITNESS</span></h2>
+                       <p className="text-[8px] sm:text-[10px] text-white/50 uppercase tracking-[0.3em] font-black">Abidjan, Côte d'Ivoire</p>
+                    </div>
+                    
+                    <div className="space-y-3 sm:space-y-4 border-t border-white/5 pt-3 sm:pt-4">
+                       <div className="flex items-start gap-3 sm:gap-4">
+                          <MapPin className="w-4 h-4 sm:w-5 sm:h-5 text-brand-gold shrink-0 mt-0.5" />
+                          <p className="text-[9px] sm:text-xs text-white/80 leading-relaxed font-bold uppercase tracking-wider">
+                             Djibi, Angré 8ème Tranche,<br />Carrefour EL Béthel
+                          </p>
+                       </div>
+                       <div className="flex items-center gap-3 sm:gap-4">
+                          <Instagram className="w-4 h-4 sm:w-5 sm:h-5 text-brand-gold shrink-0" />
+                          <p className="text-[9px] sm:text-xs text-white/60 font-bold uppercase tracking-widest">@onoa_fitness</p>
+                       </div>
+                    </div>
+
+                    <Button 
+                       onClick={() => window.open('https://maps.app.goo.gl/Yy9P4XvG6XN9U7xT7', '_blank')}
+                       className="w-full h-11 sm:h-13 bg-brand-gold text-black font-black uppercase tracking-[0.2em] text-[10px] sm:text-xs rounded-xl hover:scale-102 active:scale-98 transition-all shadow-lg"
+                    >
+                       Itinéraire GPS
+                    </Button>
+                 </div>
+              </div>
+           </div>
         </DialogContent>
       </Dialog>
 
       {/* Lightbox Modal */}
-      <Dialog open={!!lightboxImage} onOpenChange={(open) => !open && setLightboxImage(null)}>
-        <DialogContent showCloseButton={false} className="max-w-none w-screen h-screen p-0 m-0 border-none bg-black/98 backdrop-blur-2xl rounded-none flex items-center justify-center z-[300]">
+      <Dialog open={!!lightboxItem} onOpenChange={(open) => !open && setLightboxItem(null)}>
+        <DialogContent 
+          showCloseButton={false} 
+          className="w-full h-full sm:w-[92vw] sm:h-[88vh] md:max-w-[1200px] md:max-h-[800px] xl:max-w-[1400px] xl:max-h-[850px] p-0 m-0 border-none sm:border sm:border-white/10 bg-black/98 backdrop-blur-2xl rounded-none sm:rounded-[32px] flex items-center justify-center z-[300] cursor-pointer sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 animate-in fade-in duration-300"
+          onClick={() => setLightboxItem(null)}
+        >
            <DialogTitle className="sr-only">Aperçu Complet</DialogTitle>
            
-           <div className="fixed top-6 right-6 sm:top-10 sm:right-10 z-[310]">
-            <Button variant="secondary" size="icon" onClick={() => setLightboxImage(null)} className="rounded-full bg-white/10 text-white border border-white/20 hover:bg-white/30 w-12 h-12 shadow-2xl transition-all">
+           <div className="fixed top-6 right-6 sm:top-10 sm:right-10 z-[310]" onClick={(e) => e.stopPropagation()}>
+            <Button variant="secondary" size="icon" onClick={() => setLightboxItem(null)} className="rounded-full bg-brand-gold text-black border-none hover:bg-white hover:text-black w-12 h-12 shadow-2xl transition-all hover:scale-110 active:scale-90 flex items-center justify-center">
               <X className="w-6 h-6"/>
             </Button>
           </div>
 
-          <motion.img 
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.3, ease: 'easeOut' }}
-            src={lightboxImage || undefined} 
-            alt="Aperçu Complet" 
-            className="w-full h-full object-contain p-4 sm:p-12"
-          />
+          <div 
+            className="w-full h-full flex items-center justify-center p-4 sm:p-12"
+            onClick={() => setLightboxItem(null)}
+          >
+            {lightboxItem?.type === 'video' ? (
+              <video 
+                src={lightboxItem.url} 
+                controls 
+                autoPlay 
+                playsInline 
+                loop 
+                className="max-w-full max-h-full object-contain shadow-2xl cursor-default border border-white/10 bg-black"
+                style={{ borderRadius: '4%' }}
+                onClick={(e) => e.stopPropagation()}
+              />
+            ) : (
+              <motion.img 
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.3, ease: 'easeOut' }}
+                src={lightboxItem?.url || undefined} 
+                alt={lightboxItem?.title || "Aperçu"} 
+                className="max-w-full max-h-full object-contain shadow-2xl cursor-default border border-white/10"
+                style={{ borderRadius: '4%' }}
+                onClick={(e) => e.stopPropagation()}
+              />
+            )}
+          </div>
         </DialogContent>
       </Dialog>
 
       {/* Coach Fullscreen Modal */}
       <Dialog open={selectedCoachId !== null} onOpenChange={(open) => !open && setSelectedCoachId(null)}>
-        <DialogContent showCloseButton={false} className="max-w-none w-full h-full sm:w-[94vw] sm:h-[94vh] max-w-full sm:max-w-[94vw] max-h-full sm:max-h-[94vh] p-0 m-0 border-none sm:border sm:border-white/10 bg-black/90 backdrop-blur-xl rounded-none sm:rounded-[32px] flex flex-col overflow-hidden z-[100] shadow-[0_0_100px_rgba(0,0,0,0.8)] sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2">
+        <DialogContent showCloseButton={false} className="w-full h-full sm:w-[92vw] sm:h-[88vh] md:max-w-[1200px] md:md:max-h-[800px] xl:max-w-[1400px] xl:max-h-[850px] p-0 m-0 border-none sm:border sm:border-white/10 bg-black/90 backdrop-blur-xl rounded-none sm:rounded-[32px] flex flex-col overflow-hidden z-[100] shadow-[0_0_100px_rgba(0,0,0,0.8)] sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2">
            <DialogTitle className="sr-only">Détails Coach</DialogTitle>
            <DialogDescription className="sr-only">Informations et planning du coach</DialogDescription>
           
-           <div className="absolute top-4 right-4 sm:top-8 sm:right-8 z-[110]">
-            <Button variant="secondary" size="icon" onClick={() => setSelectedCoachId(null)} className="rounded-full bg-black/40 backdrop-blur-md text-brand-gold border border-brand-gold/30 hover:bg-brand-gold hover:text-black w-12 h-12 shadow-xl hover:scale-105 active:scale-95 transition-all">
-              <X className="w-6 h-6"/>
+           <div className="absolute top-4 right-4 sm:top-6 sm:right-6 md:top-8 md:right-8 z-[110]">
+            <Button variant="secondary" size="icon" onClick={() => setSelectedCoachId(null)} className="rounded-full bg-brand-gold text-black border-none hover:bg-white hover:text-black w-10 h-10 sm:w-12 sm:h-12 shadow-2xl hover:scale-110 active:scale-90 transition-all">
+              <X className="w-5 h-5 sm:w-6 sm:h-6"/>
             </Button>
           </div>
 
@@ -638,16 +713,16 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
                 </div>
 
                 {/* Image Side */}
-                <div className="relative w-full h-[45vh] md:w-5/12 md:h-full flex-shrink-0">
+                <div className="relative w-full h-[35vh] md:w-5/12 md:h-full flex-shrink-0">
                   <img src={coach.avatar} alt={coach.name} className="w-full h-full object-cover filter grayscale contrast-110 opacity-80" />
-                  <div className="absolute inset-x-0 bottom-0 h-32 md:h-full md:inset-y-0 md:right-0 md:w-32 bg-gradient-to-t md:bg-gradient-to-r from-black via-black/80 to-transparent" />
+                  <div className="absolute inset-x-0 bottom-0 h-24 md:h-full md:inset-y-0 md:right-0 md:w-32 bg-gradient-to-t md:bg-gradient-to-r from-black via-black/90 to-transparent" />
                 </div>
                 
                 {/* Content Side */}
                 <div className="flex-1 overflow-y-auto no-scrollbar relative w-full h-full z-10 md:w-7/12 bg-black md:bg-transparent">
-                  <div className="p-6 pt-0 sm:p-10 md:p-16 lg:p-24 flex flex-col justify-end md:justify-center min-h-max md:min-h-full pb-32 sm:pb-10">
-                    <div className="-mt-20 md:mt-0 relative z-10 mb-8 md:mb-12">
-                      <h2 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-black text-white uppercase tracking-tighter leading-none mb-4 md:mb-6 drop-shadow-lg italic">{coach.name}</h2>
+                  <div className="p-6 pt-4 sm:p-10 md:p-16 lg:p-24 flex flex-col justify-end md:justify-center min-h-max md:min-h-full pb-24 sm:pb-10">
+                    <div className="mt-4 md:mt-0 relative z-10 mb-8 md:mb-12">
+                      <h2 className="text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-black text-white uppercase tracking-tighter leading-none mb-4 md:mb-6 drop-shadow-lg italic">{coach.name}</h2>
                       <p className="text-brand-gold uppercase tracking-[0.3em] font-black text-xs sm:text-sm lg:text-base border-l-2 border-brand-gold pl-4 ml-1">{coach.specialty}</p>
                     </div>
                     
@@ -722,6 +797,64 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
               </div>
             ))}
           </motion.div>
+        </DialogContent>
+      </Dialog>
+
+      {/* PWA Installation Instructions Modal */}
+      <Dialog open={showInstallInstructions} onOpenChange={setShowInstallInstructions}>
+        <DialogContent 
+          showCloseButton={false} 
+          className="w-full max-w-md p-6 sm:p-8 bg-black/95 backdrop-blur-2xl border border-white/10 rounded-[28px] text-white overflow-hidden z-[500] shadow-[0_0_80px_rgba(199,162,124,0.15)] sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2"
+          onClick={() => setShowInstallInstructions(false)}
+        >
+          <DialogTitle className="sr-only">Comment installer la PWA ONOA Fitness</DialogTitle>
+          <div className="absolute top-4 right-4 z-[110]" onClick={(e) => e.stopPropagation()}>
+            <Button variant="secondary" size="icon" onClick={() => setShowInstallInstructions(false)} className="rounded-full bg-white/10 text-brand-gold border border-white/10 hover:bg-white/20 w-8 h-8 active:scale-90 transition-all">
+              <X className="w-4 h-4"/>
+            </Button>
+          </div>
+
+          <div className="space-y-6 pt-2" onClick={(e) => e.stopPropagation()}>
+            <div className="flex flex-col items-center text-center space-y-3">
+              <div className="w-14 h-14 rounded-full bg-brand-gold/10 border border-brand-gold/20 flex items-center justify-center">
+                <Download className="w-6 h-6 text-brand-gold animate-bounce" />
+              </div>
+              <h2 className="text-xl font-extrabold uppercase tracking-widest text-white">INSTALLER LA PWA ONOA</h2>
+              <p className="text-white/50 text-[10px] sm:text-xs uppercase tracking-[0.2em]">Accédez à l'élite du fitness en un clic</p>
+            </div>
+
+            <div className="space-y-4 border-t border-white/5 pt-4">
+              {/* iOS Workflow */}
+              <div className="space-y-3 bg-white/5 border border-white/5 p-4 rounded-2xl">
+                <h3 className="text-xs sm:text-sm font-black text-brand-gold uppercase tracking-wider flex items-center gap-2">
+                  <span>📱 Pour iPhone / iPad (Safari)</span>
+                </h3>
+                <ol className="list-decimal pl-4 space-y-2 text-xs text-white/70">
+                  <li>Appuyez sur le bouton de partage <Share2 className="w-3.5 h-3.5 inline mx-1 text-brand-gold text-clip" /> du navigateur Safari.</li>
+                  <li>Faites défiler et sélectionnez <strong className="text-white font-bold">Sur l'écran d'accueil</strong>.</li>
+                  <li>Appuyez sur <strong className="text-white font-bold">Ajouter</strong> en haut à droite.</li>
+                </ol>
+              </div>
+
+              {/* Android/Others Workflow */}
+              <div className="space-y-3 bg-white/5 border border-white/5 p-4 rounded-2xl">
+                <h3 className="text-xs sm:text-sm font-black text-brand-gold uppercase tracking-wider flex items-center gap-2">
+                  <span>🤖 Pour Android / Chrome</span>
+                </h3>
+                <ol className="list-decimal pl-4 space-y-2 text-xs text-white/70">
+                  <li>Appuyez sur le bouton de menu du navigateur (les 3 points verticaux).</li>
+                  <li>Sélectionnez <strong className="text-white font-bold">Installer l'application</strong> ou <strong className="text-white font-bold">Ajouter à l'écran d'accueil</strong>.</li>
+                </ol>
+              </div>
+            </div>
+
+            <Button 
+              onClick={() => setShowInstallInstructions(false)}
+              className="w-full h-12 bg-brand-gold text-black font-black uppercase tracking-widest text-[10px] rounded-xl hover:scale-102 active:scale-98 transition-transform"
+            >
+              Fermer
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 
