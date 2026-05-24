@@ -95,9 +95,13 @@
     font-feature-settings: "cv11", "ss01";
   }
   html {
-    @apply font-sans;
+    @apply font-sans overflow-x-hidden;
     background-color: #000000;
   }
+}
+
+body {
+  @apply overflow-x-hidden;
 }
 
 .glass {
