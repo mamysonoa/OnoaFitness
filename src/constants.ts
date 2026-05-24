@@ -119,6 +119,20 @@ export const DEFAULT_CONFIG = {
     { id: '10', day: 'Vendredi', time: '19H00 - 19H45', class: 'GRIT', coach: 'ABOU' },
     { id: '11', day: 'Samedi', time: '08H00 - 08H45', class: 'DJEMBEL', coach: 'KILIANE' },
   ],
+  mediaItems: [
+    { format: "16:9", type: "video", title: "Transformation Élite", category: "Vidéo", duration: "1:24", url: "https://assets.mixkit.co/videos/preview/mixkit-man-holding-barbell-with-weights-gym-34145-large.mp4" },
+    { format: "16:9", type: "video", title: "Lounge & Wellness", category: "Ambiance", duration: "0:45", url: "https://assets.mixkit.co/videos/preview/mixkit-young-woman-running-on-treadmill-in-gym-40502-large.mp4" },
+    { format: "16:9", type: "video", title: "Coaching Signature", category: "Review", duration: "2:10", url: "https://assets.mixkit.co/videos/preview/mixkit-sporty-man-doing-lunges-with-dumbbells-40498-large.mp4" },
+    { format: "16:9", type: "photo", title: "Façade ONOA", category: "Lieu", duration: "HD", url: "https://images.unsplash.com/photo-1574629810360-7efbbe195018?q=80&w=800" },
+    { format: "16:9", type: "photo", title: "Espace Musculation", category: "Équipement", duration: "HD", url: "https://images.unsplash.com/photo-1593079831268-3381b0db4a77?q=80&w=800" },
+    { format: "1:1", type: "video", title: "Biceps Drill", category: "Drill", duration: "0:15", url: "https://assets.mixkit.co/videos/preview/mixkit-very-close-shot-of-a-man-doing-biceps-34139-large.mp4" },
+    { format: "1:1", type: "photo", title: "Coach Sergius", category: "Portrait", duration: "HD", url: "https://images.unsplash.com/photo-1561044824-3c7250917631?q=80&w=800" },
+    { format: "1:1", type: "photo", title: "Nutrition Shot", category: "Lifestyle", duration: "HD", url: "https://images.unsplash.com/photo-1490645935967-10de6ba17061?q=80&w=800" },
+    { format: "1:1", type: "photo", title: "Accessoires Expert", category: "Détail", duration: "HD", url: "https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?q=80&w=800" },
+    { format: "9:16", type: "video", title: "Reel ONOA Pushup", category: "Social", duration: "0:30", url: "https://assets.mixkit.co/videos/preview/mixkit-woman-doing-crossfit-clapping-pushups-40520-large.mp4" },
+    { format: "9:16", type: "photo", title: "Story Workout", category: "Action", duration: "HD", url: "https://images.unsplash.com/photo-1518310383802-640c2de311b2?q=80&w=800" },
+    { format: "9:16", type: "photo", title: "Elite View", category: "Ambiance", duration: "HD", url: "https://images.unsplash.com/photo-1579758629938-03607297fbb2?q=80&w=800" },
+  ],
 };
 
 export const DASHBOARD_ITEMS: DashboardItem[] = [
