@@ -24,6 +24,7 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [selectedCoachId, setSelectedCoachId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [mediaType, setMediaType] = useState<'photos' | 'videos'>('videos');
   const [installPromptEvent, setInstallPromptEvent] = useState<any>(null);
 
   useEffect(() => {
@@ -67,7 +68,7 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
   }, []);
 
   return (
-    <div className="relative min-h-[100dvh] w-full flex flex-col items-center justify-start sm:justify-center p-4 sm:p-8 pt-16 sm:pt-20 lg:pt-24 pb-12 sm:pb-16 overflow-y-auto no-scrollbar bg-black landscape:justify-start">
+    <div className="relative min-h-[100dvh] w-full flex flex-col items-center justify-start sm:justify-center p-4 sm:p-8 pt-16 sm:pt-20 lg:pt-24 pb-12 sm:pb-16 overflow-x-hidden overflow-y-auto no-scrollbar bg-black landscape:justify-start">
       {/* Top Navigation Sidebars */}
       <div className="fixed top-6 left-6 right-6 sm:fixed sm:top-8 sm:left-8 sm:right-8 z-[60] flex justify-between items-center w-[calc(100%-48px)] sm:w-[calc(100%-64px)] mx-auto">
         {/* Left Sidebar - Services */}
@@ -336,12 +337,35 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
             animate={{ opacity: 1, y: 0 }}
             className="w-full h-full"
           >
-            <iframe 
-              src={config.virtualTourUrl || undefined} 
-              className="w-full h-full border-none"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-            />
+            <Tabs defaultValue="fitness" className="w-full h-full flex flex-col relative">
+              <div className="absolute top-4 sm:top-8 left-1/2 -translate-x-1/2 z-[110]">
+                <TabsList className="grid grid-cols-2 bg-black/60 backdrop-blur-xl border border-white/10 p-1 rounded-full h-auto gap-1">
+                  <TabsTrigger value="fitness" className="rounded-full text-[10px] uppercase font-bold tracking-widest data-[state=active]:bg-brand-gold data-[state=active]:text-black text-white/60 py-2.5 px-6 transition-all">
+                    Fitness
+                  </TabsTrigger>
+                  <TabsTrigger value="spa" className="rounded-full text-[10px] uppercase font-bold tracking-widest data-[state=active]:bg-brand-gold data-[state=active]:text-black text-white/60 py-2.5 px-6 transition-all">
+                    SPA
+                  </TabsTrigger>
+                </TabsList>
+              </div>
+
+              <TabsContent value="fitness" className="m-0 flex-1 w-full h-full outline-none">
+                <iframe 
+                  src={config.virtualTourUrl || undefined} 
+                  className="w-full h-full border-none"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </TabsContent>
+              <TabsContent value="spa" className="m-0 flex-1 w-full h-full outline-none">
+                <iframe 
+                  src={config.virtualTourUrlSpa || undefined} 
+                  className="w-full h-full border-none"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </TabsContent>
+            </Tabs>
           </motion.div>
         </DialogContent>
       </Dialog>
@@ -360,40 +384,99 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
             animate={{ opacity: 1, y: 0 }}
             className="w-full h-full flex flex-col p-6 sm:p-12"
           >
-            <div className="mb-8 text-center">
+            <div className="mb-6 sm:mb-8 text-center">
               <h3 className="text-2xl sm:text-4xl font-black uppercase tracking-[0.2em] text-white italic">MÉDIAS <span className="text-brand-gold">EXCLUSIFS</span></h3>
               <p className="text-[10px] sm:text-xs text-brand-gold uppercase tracking-[0.4em] font-black mt-2 opacity-60">Immersion ONOA Experience</p>
             </div>
 
-            <ScrollArea className="flex-1">
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 pb-10">
-                {[
-                  { title: "Transformation Élite", type: "Vidéo", duration: "1:24", url: "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=800" },
-                  { title: "Lounge & Wellness", type: "Ambiance", duration: "0:45", url: "https://images.unsplash.com/photo-1540497077202-7c8a3999166f?q=80&w=800" },
-                  { title: "Coaching Signature", type: "Review", duration: "2:10", url: "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=800" },
-                  { title: "Events ONOA", type: "Social", duration: "3:15", url: "https://images.unsplash.com/photo-1593079831268-3381b0db4a77?q=80&w=800" },
-                ].map((item, idx) => (
-                  <motion.div 
-                    key={idx}
-                    whileHover={{ y: -5 }}
-                    onClick={() => setLightboxImage(item.url)}
-                    className="group relative aspect-video rounded-2xl overflow-hidden border border-white/10 bg-brand-dark-gray cursor-pointer"
-                  >
-                    <img src={item.url} alt={item.title} className="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                      <div className="w-16 h-16 rounded-full bg-brand-gold flex items-center justify-center shadow-2xl scale-75 group-hover:scale-100 transition-transform">
-                        <PlayCircle className="w-8 h-8 text-black fill-black/20" />
-                      </div>
-                    </div>
-                    <div className="absolute bottom-4 left-4 right-4">
-                      <p className="text-[10px] text-brand-gold font-black uppercase tracking-widest mb-1">{item.type} • {item.duration}</p>
-                      <p className="text-white font-bold text-sm uppercase tracking-tight">{item.title}</p>
-                    </div>
-                  </motion.div>
-                ))}
+            {/* Toggle Photos/Videos */}
+            <div className="flex justify-center mb-6 sm:mb-8 shrink-0">
+              <div className="flex bg-brand-dark-gray/50 border border-white/5 rounded-full p-1">
+                <button 
+                  onClick={() => setMediaType('photos')}
+                  className={`px-4 sm:px-6 py-2 rounded-full text-[10px] uppercase font-bold tracking-widest transition-all ${mediaType === 'photos' ? 'bg-brand-gold text-black' : 'text-white/60 hover:text-white'}`}
+                >
+                  Photos
+                </button>
+                <button 
+                  onClick={() => setMediaType('videos')}
+                  className={`px-4 sm:px-6 py-2 rounded-full text-[10px] uppercase font-bold tracking-widest transition-all ${mediaType === 'videos' ? 'bg-brand-gold text-black' : 'text-white/60 hover:text-white'}`}
+                >
+                  Vidéos
+                </button>
               </div>
-            </ScrollArea>
+            </div>
+
+            <Tabs defaultValue="16:9" className="flex-1 flex flex-col min-h-0">
+              <TabsList className="flex justify-center bg-transparent border-none p-0 rounded-none mb-6 gap-2 sm:gap-4 shrink-0">
+                <TabsTrigger value="16:9" className="rounded-[12px] text-[9px] sm:text-[10px] uppercase font-bold tracking-widest data-[state=active]:bg-white/10 data-[state=active]:text-brand-gold text-white/50 py-2 sm:py-2.5 px-3 sm:px-4 transition-all">
+                  Format 16:9
+                </TabsTrigger>
+                <TabsTrigger value="1:1" className="rounded-[12px] text-[9px] sm:text-[10px] uppercase font-bold tracking-widest data-[state=active]:bg-white/10 data-[state=active]:text-brand-gold text-white/50 py-2 sm:py-2.5 px-3 sm:px-4 transition-all">
+                  Format 1:1
+                </TabsTrigger>
+                <TabsTrigger value="9:16" className="rounded-[12px] text-[9px] sm:text-[10px] uppercase font-bold tracking-widest data-[state=active]:bg-white/10 data-[state=active]:text-brand-gold text-white/50 py-2 sm:py-2.5 px-3 sm:px-4 transition-all">
+                  Format 9:16
+                </TabsTrigger>
+              </TabsList>
+
+              {[
+                { value: "16:9", aspect: "aspect-video", maxCols: "lg:grid-cols-3" },
+                { value: "1:1", aspect: "aspect-square", maxCols: "md:grid-cols-3 lg:grid-cols-4" },
+                { value: "9:16", aspect: "aspect-[9/16]", maxCols: "md:grid-cols-3 lg:grid-cols-4 lg:gap-8" }
+              ].map((layout) => (
+                <TabsContent key={layout.value} value={layout.value} className="flex-1 m-0 mt-0 outline-none min-h-0">
+                  <ScrollArea className="w-full h-full">
+                    <div className={`grid grid-cols-2 ${layout.maxCols} gap-4 sm:gap-6 pb-10`}>
+                      {[
+                        // 16:9
+                        { format: "16:9", type: "video", title: "Transformation Élite", category: "Vidéo", duration: "1:24", url: "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=800" },
+                        { format: "16:9", type: "video", title: "Lounge & Wellness", category: "Ambiance", duration: "0:45", url: "https://images.unsplash.com/photo-1540497077202-7c8a3999166f?q=80&w=800" },
+                        { format: "16:9", type: "video", title: "Coaching Signature", category: "Review", duration: "2:10", url: "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=800" },
+                        { format: "16:9", type: "photo", title: "Façade ONOA", category: "Lieu", duration: "HD", url: "https://images.unsplash.com/photo-1574629810360-7efbbe195018?q=80&w=800" },
+                        { format: "16:9", type: "photo", title: "Espace Musculation", category: "Équipement", duration: "HD", url: "https://images.unsplash.com/photo-1593079831268-3381b0db4a77?q=80&w=800" },
+                        
+                        // 1:1
+                        { format: "1:1", type: "video", title: "Short Burst", category: "Drill", duration: "0:15", url: "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=80&w=800" },
+                        { format: "1:1", type: "photo", title: "Coach Sergius", category: "Portrait", duration: "HD", url: "https://images.unsplash.com/photo-1561044824-3c7250917631?q=80&w=800" },
+                        { format: "1:1", type: "photo", title: "Nutrition Shot", category: "Lifestyle", duration: "HD", url: "https://images.unsplash.com/photo-1490645935967-10de6ba17061?q=80&w=800" },
+                        { format: "1:1", type: "photo", title: "Accessoires Expert", category: "Détail", duration: "HD", url: "https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?q=80&w=800" },
+                        
+                        // 9:16
+                        { format: "9:16", type: "video", title: "Reel ONOA", category: "Social", duration: "0:30", url: "https://images.unsplash.com/photo-1576678927484-cc907957088c?q=80&w=800" },
+                        { format: "9:16", type: "photo", title: "Story Workout", category: "Action", duration: "HD", url: "https://images.unsplash.com/photo-1518310383802-640c2de311b2?q=80&w=800" },
+                        { format: "9:16", type: "photo", title: "Elite View", category: "Ambiance", duration: "HD", url: "https://images.unsplash.com/photo-1579758629938-03607297fbb2?q=80&w=800" },
+                      ]
+                      .filter(item => item.format === layout.value && (mediaType === 'photos' ? item.type === 'photo' : item.type === 'video'))
+                      .map((item, idx) => (
+                        <motion.div 
+                          key={idx}
+                          whileHover={{ y: -5 }}
+                          onClick={() => setLightboxImage(item.url)}
+                          className={`group relative ${layout.aspect} rounded-2xl overflow-hidden border border-white/10 bg-brand-dark-gray cursor-pointer`}
+                        >
+                          <img src={item.url} alt={item.title} className="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
+                          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                            <div className="w-12 h-12 sm:w-16 sm:h-16 rounded-full bg-brand-gold flex items-center justify-center shadow-2xl scale-75 group-hover:scale-100 transition-transform">
+                              {item.type === 'video' ? (
+                                <PlayCircle className="w-6 h-6 sm:w-8 sm:h-8 text-black fill-black/20" />
+                              ) : (
+                                <Camera className="w-6 h-6 sm:w-8 sm:h-8 text-black" />
+                              )}
+                            </div>
+                          </div>
+                          <div className="absolute bottom-4 left-4 right-4">
+                            <p className="text-[9px] sm:text-[10px] text-brand-gold font-black uppercase tracking-widest mb-1">{item.category} • {item.duration}</p>
+                            <p className="text-white font-bold text-xs sm:text-sm uppercase tracking-tight truncate">{item.title}</p>
+                          </div>
+                        </motion.div>
+                      ))}
+                    </div>
+                  </ScrollArea>
+                </TabsContent>
+              ))}
+            </Tabs>
           </motion.div>
         </DialogContent>
       </Dialog>
@@ -462,38 +545,43 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
               animate={{ opacity: 1, y: 0 }}
               className="flex-1 flex flex-col p-4 sm:p-10 pt-16 sm:pt-20 overflow-hidden"
             >
-             <div className="mb-6 sm:mb-10 text-center">
-               <h3 className="text-2xl sm:text-4xl font-black uppercase tracking-[0.2em] text-white italic">PROGRAMME</h3>
-               <p className="text-[10px] sm:text-xs text-brand-gold uppercase tracking-[0.4em] font-black mt-2 opacity-60">Saison Digitale Élite</p>
-             </div>
-
              <Tabs defaultValue="programme" className="flex-1 flex flex-col h-full overflow-hidden">
-                <TabsList className="grid grid-cols-2 bg-brand-dark-gray/50 border border-brand-border p-1.5 rounded-[16px] mb-6 sm:mb-8 w-full max-w-md mx-auto">
-                  <TabsTrigger value="programme" className="rounded-[12px] h-10 sm:h-14 text-[10px] sm:text-xs font-black uppercase tracking-widest data-[state=active]:bg-brand-gold data-[state=active]:text-black transition-all">Programme</TabsTrigger>
-                  <TabsTrigger value="horaires" className="rounded-[12px] h-10 sm:h-14 text-[10px] sm:text-xs font-black uppercase tracking-widest data-[state=active]:bg-brand-gold data-[state=active]:text-black transition-all">Horaires</TabsTrigger>
+                <TabsList className="grid grid-cols-2 bg-transparent border-none p-0 rounded-[16px] mb-6 sm:mb-8 w-full max-w-md mx-auto gap-3">
+                  <TabsTrigger 
+                    value="programme" 
+                    className="rounded-[12px] h-10 sm:h-12 text-[10px] sm:text-xs font-black uppercase tracking-widest bg-brand-dark-gray/30 border border-brand-border text-white/50 data-[state=active]:bg-brand-gold data-[state=active]:text-black data-[state=active]:border-transparent transition-all hover:text-white"
+                  >
+                    {config.programTabTitle || "Programme"}
+                  </TabsTrigger>
+                  <TabsTrigger 
+                    value="horaires" 
+                    className="rounded-[12px] h-10 sm:h-12 text-[10px] sm:text-xs font-black uppercase tracking-widest bg-brand-dark-gray/30 border border-brand-border text-white/50 data-[state=active]:bg-brand-gold data-[state=active]:text-black data-[state=active]:border-transparent transition-all hover:text-white"
+                  >
+                    {config.scheduleTabTitle || "Horaires"}
+                  </TabsTrigger>
                 </TabsList>
                 
-                <TabsContent value="programme" className="flex-1 mt-0 outline-none min-h-0 relative rounded-[24px] sm:rounded-[32px] overflow-hidden bg-brand-dark-gray/30 border border-white/5 flex items-center justify-center">
+                <TabsContent value="programme" className="flex-1 mt-0 outline-none min-h-0 relative overflow-hidden flex items-center justify-center bg-transparent border-none">
                    <ScrollArea className="w-full h-full">
-                     <div className="flex items-center justify-center min-h-full w-full">
+                     <div className="flex items-center justify-center min-h-[55vh] sm:min-h-[64vh] w-full">
                        <img 
                          src={config.programMediaUrl || "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=1200&auto=format&fit=crop"} 
                          alt="Programme visuel" 
                          onClick={() => setLightboxImage(config.programMediaUrl || "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=1200&auto=format&fit=crop")}
-                         className="w-full h-full object-contain cursor-pointer transition-transform hover:scale-[1.01] active:scale-[0.98] opacity-95" 
+                         className="max-h-[60vh] sm:max-h-[68vh] w-auto max-w-full object-contain cursor-pointer transition-transform hover:scale-[1.01] active:scale-[0.98] opacity-95 rounded-[12px] sm:rounded-[20px]" 
                        />
                      </div>
                    </ScrollArea>
                 </TabsContent>
                 
-                <TabsContent value="horaires" className="flex-1 mt-0 outline-none min-h-0 relative rounded-[24px] sm:rounded-[32px] overflow-hidden bg-brand-dark-gray/30 border border-white/5 flex items-center justify-center">
+                <TabsContent value="horaires" className="flex-1 mt-0 outline-none min-h-0 relative overflow-hidden flex items-center justify-center bg-transparent border-none">
                    <ScrollArea className="w-full h-full">
-                     <div className="flex items-center justify-center min-h-full w-full">
+                     <div className="flex items-center justify-center min-h-[55vh] sm:min-h-[64vh] w-full">
                        <img 
                          src={config.scheduleMediaUrl || "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1200&auto=format&fit=crop"} 
                          alt="Horaires visuels" 
                          onClick={() => setLightboxImage(config.scheduleMediaUrl || "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1200&auto=format&fit=crop")}
-                         className="w-full h-full object-contain cursor-pointer transition-transform hover:scale-[1.01] active:scale-[0.98] opacity-95" 
+                         className="max-h-[60vh] sm:max-h-[68vh] w-auto max-w-full object-contain cursor-pointer transition-transform hover:scale-[1.01] active:scale-[0.98] opacity-95 rounded-[12px] sm:rounded-[20px]" 
                        />
                      </div>
                    </ScrollArea>
