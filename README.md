@@ -47,17 +47,20 @@ S'inspirant d'**Equinox** et **Alo Yoga**, le design mise sur le minimalisme chi
 - **Gold (`#C7A27C`)** : Prestige et réussite.
 - **Cream (`#F4E7D3`)** : Confort et élégance.
 
-### Mobile-First
-L'interface est conçue exclusivement pour une utilisation à une main (Reachability). Les boutons sont larges, tactiles (min. 48px) et les retours haptiques visuels sont omniprésents via Motion.
+### Mobile-First & IMAX Bounding (Anti-Stretch Architecture)
+L'interface est conçue exclusivement pour s'adapter à tous les appareils de façon impeccable :
+- **Reachability Mobile** : Boutons tactiles larges, contrôles à une main, et retours visuels tactiles haptiques.
+- **IMAX 27" & Tablet Compatibility** : Tous les modals du site (Visite 360°, Planning, Détails des Coachs, et Vidéos & Médias) appliquent des règles de proportions maximum (`max-w-[1200px]` à `max-w-[1450px]` sur grands écrans) pour éviter l'étirement excessif de l'interface et préserver un style premium.
+- **Système de Lightbox Enrichi** : Une visionneuse premium lit à la fois les clichés haute définition et les flux vidéo dynamiques tout en préservant des bordures de 4% assorties aux grilles média.
 
 ---
 
-## 5. Dashboard Admin & Segmentation (Perspectives)
+## 5. Dashboard Admin & Segmentation Élite
 
-Dans une version connectée à un backend, le client ONOA peut visualiser via la structure actuelle :
-- **Liste des Leads :** Exportation facile des numéros WhatsApp pour relance immédiate par la conciergerie.
-- **Heatmap des Objectifs :** Segmentation automatique du club. Savoir en temps réel si 60% de vos membres sont intéressés par le "Boss Whine" versus la "Musculation" pour adapter le planning.
-- **Engagement :** Suivi de l'utilisation des codes promotions générés dynamiquement.
+Un panneau d'administration sécurisé en local (`AdminPanel.tsx`) permet d'administrer et configurer dynamiquement le site en temps réel :
+- **Gestion des Visites Virtuelles** : Liens distincts configurables pour la Salle Fitness et l'univers SPA de façon découplée.
+- **Gestion des Vidéos & Médias** : Éditeur JSON en direct facilitant l'intégration, la modification de formats (16:9, 1:1, 9:16), de types (photos/vidéos looping), de durées, et de résolutions sans toucher à une seule ligne de code.
+- **Visuels & Planning** : Personnalisation fluide des titres d'onglets, images de plannings, logos, liens géographiques de navigation et métadonnées.
 
 ---
 
