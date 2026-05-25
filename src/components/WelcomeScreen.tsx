@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
-import { ChevronRight, Menu, Share2, Instagram, Globe, MapPin, Camera, Link2, MessageCircle, Facebook, Video, PlayCircle, X, QrCode, Download, Map } from 'lucide-react';
+import { ChevronRight, Menu, Share2, Instagram, Globe, MapPin, Camera, Link2, MessageCircle, Facebook, Video, PlayCircle, X, QrCode, Download, Map, ZoomIn, ZoomOut, RotateCcw, User } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
@@ -15,9 +15,10 @@ interface WelcomeScreenProps {
   onStart: () => void;
   config: AppConfig;
   onQuickLogin?: (profile: UserProfile) => void;
+  user?: UserProfile | null;
 }
 
-export function WelcomeScreen({ onStart, config, onQuickLogin }: WelcomeScreenProps) {
+export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeScreenProps) {
   const [showQRCode, setShowQRCode] = useState(false);
   const [showTour, setShowTour] = useState(false);
   const [showMedia, setShowMedia] = useState(false);
@@ -30,6 +31,15 @@ export function WelcomeScreen({ onStart, config, onQuickLogin }: WelcomeScreenPr
   const [installPromptEvent, setInstallPromptEvent] = useState<any>(null);
   const [showInstallInstructions, setShowInstallInstructions] = useState(false);
   const [showMapOverlay, setShowMapOverlay] = useState(true);
+
+  // Advanced Lightbox Navigation & Zoom state
+  const [lightboxArray, setLightboxArray] = useState<any[]>([]);
+  const [lightboxIndex, setLightboxIndex] = useState<number>(0);
+  const [lightboxZoom, setLightboxZoom] = useState<number>(1);
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
+  
+  // Custom login state
+  const [showLoginSelection, setShowLoginSelection] = useState(false);
 
   useEffect(() => {
     if (showFullMap) {
@@ -51,6 +61,79 @@ export function WelcomeScreen({ onStart, config, onQuickLogin }: WelcomeScreenPr
       return 'https://ihzvgrjqyyufrjtsiprb.supabase.co/storage/v1/object/sign/Medias/images/HORAIRES%20ONOA.png?token=eyJraWQiOiJzdG9yYWdlLXVybC1zaWduaW5nLWtleV9jNWZiMDlmZS0zYjFiLTQwZTMtYTBhNS00ZjRiYzczOWI0MTgiLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJNZWRpYXMvaW1hZ2VzL0hPUkFJUkVTIE9OT0EucG5nIiwiaWF0IjoxNzc5NzEyNjU5LCJleHAiOjE4MTEyNDg2NTl9.y_HMip6XR8b-g2pQxQBjBIDcxI_5yyOOX33jNFntN9U';
     }
     return url;
+  };
+
+  // Helper to open dynamic lightbox
+  const openLightbox = (item: any, sourceList?: any[]) => {
+    let list: any[] = [];
+    if (sourceList && sourceList.length > 0) {
+      list = sourceList;
+    } else if (item.url === getProgramUrl() || item.url === getScheduleUrl()) {
+      list = [
+        { type: 'photo', url: getProgramUrl(), title: "Programme" },
+        { type: 'photo', url: getScheduleUrl(), title: "Horaires" }
+      ];
+    } else {
+      list = config.mediaItems || DEFAULT_CONFIG.mediaItems || [];
+    }
+    
+    setLightboxArray(list);
+    const idx = list.findIndex(i => i.url === item.url);
+    const resolvedIndex = idx >= 0 ? idx : 0;
+    setLightboxIndex(resolvedIndex);
+    setLightboxItem(list[resolvedIndex] || item);
+    setLightboxZoom(1);
+  };
+
+  const handleNextMedia = () => {
+    if (lightboxArray.length <= 1) return;
+    const nextIdx = (lightboxIndex + 1) % lightboxArray.length;
+    setLightboxIndex(nextIdx);
+    setLightboxItem(lightboxArray[nextIdx]);
+    setLightboxZoom(1);
+  };
+
+  const handlePrevMedia = () => {
+    if (lightboxArray.length <= 1) return;
+    const prevIdx = (lightboxIndex - 1 + lightboxArray.length) % lightboxArray.length;
+    setLightboxIndex(prevIdx);
+    setLightboxItem(lightboxArray[prevIdx]);
+    setLightboxZoom(1);
+  };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    setTouchStartX(e.touches[0].clientX);
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX === null) return;
+    const touchEndX = e.changedTouches[0].clientX;
+    const diffX = touchStartX - touchEndX;
+    if (diffX > 50) {
+      handleNextMedia();
+    } else if (diffX < -50) {
+      handlePrevMedia();
+    }
+    setTouchStartX(null);
+  };
+
+  // Download media files securely with fallback mechanisms
+  const handleDownload = async (url: string, filename: string) => {
+    try {
+      const response = await fetch(url, { mode: 'cors' });
+      if (!response.ok) throw new Error('Network response non OK');
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(blobUrl);
+    } catch {
+      window.open(url, '_blank');
+    }
   };
 
   useEffect(() => {
@@ -211,82 +294,18 @@ export function WelcomeScreen({ onStart, config, onQuickLogin }: WelcomeScreenPr
                   </SheetTitle>
                 </SheetHeader>
 
-                {/* Quick Login Section */}
-                <div className="space-y-4">
-                  <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-gold opacity-60">Se Connecter Directement (Mock)</h3>
-                  <div className="grid grid-cols-1 gap-2">
-                    {[
-                      {
-                        role: 'client' as const,
-                        name: 'Client (Membre Élite)',
-                        desc: 'Espace Membre, objectifs, plannings',
-                        badge: 'Client',
-                        color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                      },
-                      {
-                        role: 'admin' as const,
-                        name: 'Directeur ONOA (Admin)',
-                        desc: 'Accès complet, configuration, coaches',
-                        badge: 'Admin',
-                        color: 'bg-rose-500/10 text-rose-400 border-rose-500/20'
-                      },
-                      {
-                        role: 'manager' as const,
-                        name: 'Gestionnaire ONOA',
-                        desc: 'Rapports, activités et abonnements',
-                        badge: 'Manager',
-                        color: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
-                      },
-                      {
-                        role: 'support' as const,
-                        name: 'Support & Assistance ONOA',
-                        desc: 'Gestion des messages et du support',
-                        badge: 'Assistant',
-                        color: 'bg-blue-500/10 text-blue-400 border-blue-500/20'
-                      },
-                      {
-                        role: 'dev' as const,
-                        name: 'Développeur Système',
-                        desc: 'Débogage et journal technique',
-                        badge: 'Dev',
-                        color: 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                      }
-                    ].map((mock) => (
-                      <button 
-                        key={mock.role}
-                        onClick={() => {
-                          if (onQuickLogin) {
-                            onQuickLogin({
-                              fullName: mock.name,
-                              whatsapp: '0172501137',
-                              email: `${mock.role}@onoa.fitness`,
-                              gender: 'homme',
-                              age: '30/Jan/1995',
-                              goals: {
-                                primary: 'musculation',
-                                secondary: 'cardio',
-                                tertiary: 'récupération' as any
-                              },
-                              role: mock.role
-                            });
-                          }
-                        }}
-                        className="w-full p-3.5 rounded-[12px] bg-brand-dark-gray/30 border border-brand-border hover:border-brand-gold hover:bg-brand-dark-gray/60 transition-all flex items-center justify-between text-left group"
-                      >
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-xs text-white group-hover:text-brand-gold transition-colors">{mock.name}</span>
-                            <span className={`text-[8px] px-1.5 py-0.5 rounded uppercase font-black tracking-widest border ${mock.color}`}>
-                              {mock.badge}
-                            </span>
-                          </div>
-                          <p className="text-[10px] text-white/50">{mock.desc}</p>
-                        </div>
-                        <ChevronRight className="w-4 h-4 text-brand-gold opacity-40 group-hover:translate-x-1 group-hover:opacity-100 transition-all shrink-0" />
-                      </button>
-                    ))}
+                {/* Connection Section */}
+                {!user && (
+                  <div className="space-y-4">
+                    <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-gold opacity-60">Se Connecter Directement (Mock)</h3>
+                    <Button 
+                      onClick={() => setShowLoginSelection(true)}
+                      className="w-full py-6 bg-brand-dark-gray/30 hover:bg-brand-gold hover:text-black border border-brand-gold/50 text-brand-gold uppercase tracking-[0.2em] font-black text-[10px] sm:text-xs rounded-xl shadow-lg transition-all duration-300 glass"
+                    >
+                      Se connecter
+                    </Button>
                   </div>
-                </div>
+                )}
 
                 <div className="space-y-4">
                   <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-gold opacity-60">Partager ONOA</h3>
@@ -513,11 +532,11 @@ export function WelcomeScreen({ onStart, config, onQuickLogin }: WelcomeScreenPr
                     <div className={`grid grid-cols-2 ${layout.maxCols} gap-4 sm:gap-6 pb-10`}>
                       {(config.mediaItems || DEFAULT_CONFIG.mediaItems || [])
                       .filter(item => item.format === layout.value && (mediaType === 'photos' ? item.type === 'photo' : item.type === 'video'))
-                      .map((item, idx) => (
+                      .map((item, idx, arr) => (
                         <motion.div 
                           key={idx}
                           whileHover={{ y: -5 }}
-                          onClick={() => setLightboxItem(item)}
+                          onClick={() => openLightbox(item, arr)}
                           className={`group relative ${layout.aspect} overflow-hidden border border-white/10 bg-brand-dark-gray cursor-pointer`}
                           style={{ borderRadius: '4%' }}
                         >
@@ -647,26 +666,46 @@ export function WelcomeScreen({ onStart, config, onQuickLogin }: WelcomeScreenPr
                 
                 <TabsContent value="programme" className="flex-1 mt-0 outline-none min-h-0 relative overflow-hidden flex items-center justify-center bg-transparent border-none">
                    <ScrollArea className="w-full h-full">
-                     <div className="flex items-center justify-center min-h-[55vh] sm:min-h-[75vh] w-full py-4 sm:py-8 lg:py-12">
+                     <div className="flex flex-col items-center justify-center min-h-[55vh] sm:min-h-[75vh] w-full py-4 sm:py-8 lg:py-12 gap-6 font-sans">
                        <img 
                          src={getProgramUrl()} 
                          alt="Programme visuel" 
-                         onClick={() => setLightboxItem({ type: 'photo', url: getProgramUrl(), title: "Programme" })}
-                         className="max-h-[70vh] sm:max-h-[80vh] md:max-h-[75vh] xl:max-h-[85vh] w-auto max-w-full object-contain cursor-pointer transition-transform hover:scale-[1.01] active:scale-[0.98] opacity-95 rounded-[8px] sm:rounded-[12px] md:rounded-[20px] shadow-2xl" 
+                         onClick={() => openLightbox({ type: 'photo', url: getProgramUrl(), title: "Programme" })}
+                         className="max-h-[55vh] sm:max-h-[65vh] md:max-h-[60vh] xl:max-h-[70vh] w-auto max-w-[90%] object-contain cursor-pointer transition-transform duration-300 hover:scale-[1.02] active:scale-[0.98] opacity-95 rounded-[12px] sm:rounded-[16px] md:rounded-[24px] shadow-2xl border border-white/5" 
                        />
+                       <Button
+                         onClick={(e) => {
+                           e.stopPropagation();
+                           handleDownload(getProgramUrl(), 'ONOA_Fitness_Programme.png');
+                         }}
+                         className="bg-brand-dark-gray/60 border border-brand-gold/40 text-brand-gold hover:bg-brand-gold hover:text-black uppercase tracking-[0.2em] font-black text-[9px] sm:text-xs rounded-xl px-6 py-4 flex items-center gap-2 transition-all hover:scale-105 active:scale-95 duration-200"
+                       >
+                         <Download className="w-4 h-4" />
+                         Télécharger PNG
+                       </Button>
                      </div>
                    </ScrollArea>
                 </TabsContent>
                 
                 <TabsContent value="horaires" className="flex-1 mt-0 outline-none min-h-0 relative overflow-hidden flex items-center justify-center bg-transparent border-none">
                    <ScrollArea className="w-full h-full">
-                     <div className="flex items-center justify-center min-h-[55vh] sm:min-h-[75vh] w-full py-4 sm:py-8 lg:py-12">
+                     <div className="flex flex-col items-center justify-center min-h-[55vh] sm:min-h-[75vh] w-full py-4 sm:py-8 lg:py-12 gap-6 font-sans">
                        <img 
                          src={getScheduleUrl()} 
                          alt="Horaires visuels" 
-                         onClick={() => setLightboxItem({ type: 'photo', url: getScheduleUrl(), title: "Horaires" })}
-                         className="max-h-[70vh] sm:max-h-[80vh] md:max-h-[75vh] xl:max-h-[85vh] w-auto max-w-full object-contain cursor-pointer transition-transform hover:scale-[1.01] active:scale-[0.98] opacity-95 rounded-[8px] sm:rounded-[12px] md:rounded-[20px] shadow-2xl" 
+                         onClick={() => openLightbox({ type: 'photo', url: getScheduleUrl(), title: "Horaires" })}
+                         className="max-h-[55vh] sm:max-h-[65vh] md:max-h-[60vh] xl:max-h-[70vh] w-auto max-w-[90%] object-contain cursor-pointer transition-transform duration-300 hover:scale-[1.02] active:scale-[0.98] opacity-95 rounded-[12px] sm:rounded-[16px] md:rounded-[24px] shadow-2xl border border-white/5" 
                        />
+                       <Button
+                         onClick={(e) => {
+                           e.stopPropagation();
+                           handleDownload(getScheduleUrl(), 'ONOA_Fitness_Horaires.png');
+                         }}
+                         className="bg-brand-dark-gray/60 border border-brand-gold/40 text-brand-gold hover:bg-brand-gold hover:text-black uppercase tracking-[0.2em] font-black text-[9px] sm:text-xs rounded-xl px-6 py-4 flex items-center gap-2 transition-all hover:scale-105 active:scale-95 duration-200"
+                       >
+                         <Download className="w-4 h-4" />
+                         Télécharger PNG
+                       </Button>
                      </div>
                    </ScrollArea>
                 </TabsContent>
@@ -701,16 +740,14 @@ export function WelcomeScreen({ onStart, config, onQuickLogin }: WelcomeScreenPr
                    height="100%" 
                    style={{ border: 0 }} 
                    allowFullScreen 
-                   loading="lazy"
                    referrerPolicy="no-referrer-when-downgrade"
                    className="w-full h-full grayscale-[0.3] contrast-125"
                  />
               </div>
 
-              {/* Attrayant Responsive Panel Drawer ("Tiroir") - Fits iMac 27" to iPhone 4s perfectly */}
+              {/* Dynamic panel drawer */}
               {showMapOverlay ? (
-                 <div className="absolute bottom-0 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:left-8 z-10 w-full sm:w-[350px] max-h-[48vh] sm:max-h-[80vh] flex flex-col bg-black/85 backdrop-blur-2xl border-t sm:border border-white/10 p-5 sm:p-8 rounded-t-[28px] sm:rounded-[28px] shadow-[0_-8px_30px_rgba(0,0,0,0.6)] sm:shadow-[0_20px_50px_rgba(0,0,0,0.8)] shrink-0 overflow-y-auto no-scrollbar transition-transform duration-500">
-                    {/* Close Overlay Button */}
+                 <div className="absolute bottom-0 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:left-8 z-10 w-full sm:w-[350px] max-h-[48vh] sm:max-h-[80vh] flex flex-col bg-black/85 backdrop-blur-2xl border-t sm:border border-white/10 p-5 sm:p-8 rounded-t-[28px] sm:rounded-[28px] shadow-[0_-8px_30px_rgba(0,0,0,0.6)] sm:shadow-[0_20px_50px_rgba(0,0,0,0.8)] shrink-0 overflow-y-auto no-scrollbar transition-all duration-500 font-sans">
                     <div className="absolute top-4 right-4 z-20">
                        <Button 
                          variant="ghost" 
@@ -722,7 +759,6 @@ export function WelcomeScreen({ onStart, config, onQuickLogin }: WelcomeScreenPr
                        </Button>
                     </div>
 
-                    {/* Drag handle decoration for drawer style on mobile */}
                     <div className="w-12 h-1.5 bg-white/20 rounded-full mx-auto mb-4 block sm:hidden shrink-0" />
 
                     <div className="space-y-4 sm:space-y-5">
@@ -755,7 +791,7 @@ export function WelcomeScreen({ onStart, config, onQuickLogin }: WelcomeScreenPr
               ) : (
                  <Button
                    onClick={() => setShowMapOverlay(true)}
-                   className="absolute bottom-6 left-6 z-[410] h-11 bg-black/95 backdrop-blur-md border border-brand-gold/30 text-brand-gold font-bold uppercase tracking-widest text-[9px] sm:text-[10px] rounded-full px-5 flex items-center gap-2 hover:bg-brand-gold hover:text-black transition-all shadow-2xl hover:scale-105 active:scale-95 duration-200"
+                   className="absolute bottom-6 left-6 z-[410] h-11 bg-black/95 backdrop-blur-md border border-brand-gold/30 text-brand-gold font-bold uppercase tracking-widest text-[9px] sm:text-[10px] rounded-full px-5 flex items-center gap-2 hover:bg-brand-gold hover:text-black transition-all shadow-2xl hover:scale-105 active:scale-95 duration-200 font-sans"
                  >
                     <MapPin className="w-3.5 h-3.5 animate-bounce" />
                     Coordonnées ONOA
@@ -765,49 +801,150 @@ export function WelcomeScreen({ onStart, config, onQuickLogin }: WelcomeScreenPr
         </DialogContent>
       </Dialog>
 
-      {/* Lightbox Modal */}
+      {/* Lightbox Modal with Zoom & Navigation & Gestures */}
       <Dialog open={!!lightboxItem} onOpenChange={(open) => !open && setLightboxItem(null)}>
         <DialogContent 
           showCloseButton={false} 
-          className="w-full h-full sm:w-[92vw] sm:h-[88vh] md:max-w-[1200px] md:max-h-[800px] xl:max-w-[1400px] xl:max-h-[850px] p-0 m-0 border-none sm:border sm:border-white/10 bg-black/98 backdrop-blur-2xl rounded-none sm:rounded-[32px] flex items-center justify-center z-[300] cursor-pointer sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 animate-in fade-in duration-300"
-          onClick={() => setLightboxItem(null)}
+          className="w-full h-full sm:w-[95vw] sm:h-[90vh] md:max-w-[1300px] md:max-h-[850px] p-0 m-0 border-none sm:border sm:border-white/10 bg-black/98 backdrop-blur-3xl rounded-none sm:rounded-[32px] flex items-center justify-center z-[500] sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 select-none"
         >
            <DialogTitle className="sr-only">Aperçu Complet</DialogTitle>
            
-           <div className="fixed top-6 right-6 sm:top-10 sm:right-10 z-[310]" onClick={(e) => e.stopPropagation()}>
-            <Button variant="secondary" size="icon" onClick={() => setLightboxItem(null)} className="rounded-full bg-brand-gold text-black border-none hover:bg-white hover:text-black w-12 h-12 shadow-2xl transition-all hover:scale-110 active:scale-90 flex items-center justify-center">
-              <X className="w-6 h-6"/>
-            </Button>
-          </div>
+           {/* Top UI Bar */}
+           <div className="absolute top-4 left-6 right-6 flex items-center justify-between z-[520]" onClick={(e) => e.stopPropagation()}>
+             {/* Title Metadatas */}
+             <div className="text-white/80 font-black uppercase tracking-widest text-[9px] sm:text-xs bg-black/40 backdrop-blur-md px-4 py-2 rounded-full border border-white/5 font-sans">
+               {lightboxItem?.title || "Aperçu"} 
+               {lightboxArray.length > 1 && (
+                 <span className="text-brand-gold ml-2 font-mono">({lightboxIndex + 1} / {lightboxArray.length})</span>
+               )}
+             </div>
 
-          <div 
-            className="w-full h-full flex items-center justify-center p-4 sm:p-12"
-            onClick={() => setLightboxItem(null)}
-          >
-            {lightboxItem?.type === 'video' ? (
-              <video 
-                src={lightboxItem.url} 
-                controls 
-                autoPlay 
-                playsInline 
-                loop 
-                className="max-w-full max-h-full object-contain shadow-2xl cursor-default border border-white/10 bg-black"
-                style={{ borderRadius: '4%' }}
-                onClick={(e) => e.stopPropagation()}
-              />
-            ) : (
-              <motion.img 
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.3, ease: 'easeOut' }}
-                src={lightboxItem?.url || undefined} 
-                alt={lightboxItem?.title || "Aperçu"} 
-                className="max-w-full max-h-full object-contain shadow-2xl cursor-default border border-white/10"
-                style={{ borderRadius: '4%' }}
-                onClick={(e) => e.stopPropagation()}
-              />
-            )}
-          </div>
+             {/* Close button */}
+             <Button 
+               variant="secondary" 
+               size="icon" 
+               onClick={() => setLightboxItem(null)} 
+               className="rounded-full bg-brand-gold text-black border-none hover:bg-white hover:text-black w-10 h-10 sm:w-12 sm:h-12 shadow-2xl transition-all hover:scale-110 active:scale-90 flex items-center justify-center shrink-0"
+             >
+               <X className="w-5 h-5 sm:w-6 sm:h-6"/>
+             </Button>
+           </div>
+
+           {/* Floating zoom controls */}
+           {lightboxItem?.type !== 'video' && (
+             <div 
+               className="absolute bottom-6 left-1/2 -translate-x-1/2 z-[520] flex items-center gap-2 bg-black/80 backdrop-blur-md border border-white/10 px-4 py-2.5 rounded-full shadow-2xl scale-90 sm:scale-100 font-sans"
+               onClick={(e) => e.stopPropagation()}
+             >
+               <Button 
+                 variant="ghost" 
+                 size="icon" 
+                 onClick={() => setLightboxZoom(prev => Math.max(1, prev - 0.5))}
+                 disabled={lightboxZoom <= 1}
+                 className="w-8 h-8 rounded-full text-white hover:text-black hover:bg-brand-gold disabled:opacity-30"
+               >
+                 <ZoomOut className="w-4 h-4" />
+               </Button>
+               <span className="text-xs font-black min-w-[50px] text-center text-brand-gold font-mono uppercase">
+                 {Math.round(lightboxZoom * 100)}%
+               </span>
+               <Button 
+                 variant="ghost" 
+                 size="icon" 
+                 onClick={() => setLightboxZoom(prev => Math.min(3, prev + 0.5))}
+                 disabled={lightboxZoom >= 3}
+                 className="w-8 h-8 rounded-full text-white hover:text-black hover:bg-brand-gold disabled:opacity-30"
+               >
+                 <ZoomIn className="w-4 h-4" />
+               </Button>
+               {lightboxZoom > 1 && (
+                 <Button 
+                   variant="ghost" 
+                   size="icon" 
+                   onClick={() => setLightboxZoom(1)}
+                   className="w-8 h-8 rounded-full text-white hover:text-black hover:bg-brand-gold"
+                 >
+                   <RotateCcw className="w-3.5 h-3.5" />
+                 </Button>
+               )}
+             </div>
+           )}
+
+           {/* Content Swiping Wrapper */}
+           <div 
+             className="w-full h-full flex items-center justify-center p-4 sm:p-20 relative overflow-hidden"
+             onTouchStart={handleTouchStart}
+             onTouchEnd={handleTouchEnd}
+           >
+             {/* Left Arrow */}
+             {lightboxArray.length > 1 && (
+               <Button 
+                 variant="ghost" 
+                 size="icon" 
+                 className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-14 sm:h-14 rounded-full bg-black/60 hover:bg-brand-gold hover:text-black border border-white/5 text-white shadow-2xl transition-all hidden md:flex items-center justify-center z-[510]"
+                 onClick={(e) => {
+                   e.stopPropagation();
+                   handlePrevMedia();
+                 }}
+               >
+                 <ChevronRight className="w-6 h-6 rotate-180" />
+               </Button>
+             )}
+
+             {/* Right Arrow */}
+             {lightboxArray.length > 1 && (
+               <Button 
+                 variant="ghost" 
+                 size="icon" 
+                 className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-14 sm:h-14 rounded-full bg-black/60 hover:bg-brand-gold hover:text-black border border-white/5 text-white shadow-2xl transition-all hidden md:flex items-center justify-center z-[510]"
+                 onClick={(e) => {
+                   e.stopPropagation();
+                   handleNextMedia();
+                 }}
+               >
+                 <ChevronRight className="w-6 h-6" />
+               </Button>
+             )}
+
+             {/* Center display element (Zoomable / Scrollable Container) */}
+             <div 
+               className={`w-full h-full flex overflow-auto no-scrollbar cursor-grab active:cursor-grabbing ${lightboxZoom > 1 ? 'items-start justify-start' : 'items-center justify-center'}`}
+               onClick={() => setLightboxItem(null)}
+             >
+               {lightboxItem?.type === 'video' ? (
+                 <video 
+                   src={lightboxItem.url} 
+                   controls 
+                   autoPlay 
+                   playsInline 
+                   loop 
+                   className="max-w-full max-h-full object-contain shadow-2xl border border-white/10 bg-black rounded-lg sm:rounded-xl"
+                   onClick={(e) => e.stopPropagation()}
+                 />
+               ) : (
+                 <motion.div
+                   key={lightboxItem?.url}
+                   initial={{ opacity: 0, scale: 0.95 }}
+                   animate={{ opacity: 1, scale: 1 }}
+                   transition={{ duration: 0.4, ease: 'easeOut' }}
+                   className={`flex ${lightboxZoom > 1 ? 'items-start justify-start p-4' : 'items-center justify-center w-full h-full'}`}
+                   onClick={(e) => e.stopPropagation()}
+                 >
+                   <img 
+                     src={lightboxItem?.url || undefined} 
+                     alt={lightboxItem?.title || "Aperçu"} 
+                     style={{
+                       width: lightboxZoom > 1 ? `${lightboxZoom * 100}%` : '100%',
+                       height: lightboxZoom > 1 ? `${lightboxZoom * 100}%` : '100%',
+                       maxHeight: lightboxZoom > 1 ? 'none' : '75vh',
+                       objectFit: 'contain'
+                     }}
+                     className="shadow-[0_20px_50px_rgba(0,0,0,0.8)] border border-white/10 rounded-lg sm:rounded-2xl transition-all duration-200"
+                   />
+                 </motion.div>
+               )}
+             </div>
+           </div>
         </DialogContent>
       </Dialog>
 
@@ -976,6 +1113,112 @@ export function WelcomeScreen({ onStart, config, onQuickLogin }: WelcomeScreenPr
               className="w-full h-12 bg-brand-gold text-black font-black uppercase tracking-widest text-[10px] rounded-xl hover:scale-102 active:scale-98 transition-transform"
             >
               Fermer
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Profil Selection Modal (Luxury Login Suite) */}
+      <Dialog open={showLoginSelection} onOpenChange={setShowLoginSelection}>
+        <DialogContent 
+          showCloseButton={false} 
+          className="w-full max-w-lg p-6 sm:p-8 bg-black/95 backdrop-blur-2xl border border-white/10 rounded-[28px] text-white overflow-hidden z-[500] shadow-[0_0_80px_rgba(199,162,124,0.15)] sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 font-sans"
+        >
+          <DialogTitle className="sr-only">Sélectionner un profil d'accès</DialogTitle>
+          <div className="absolute top-4 right-4 z-[110]" onClick={(e) => e.stopPropagation()}>
+            <Button variant="secondary" size="icon" onClick={() => setShowLoginSelection(false)} className="rounded-full bg-white/10 text-brand-gold border border-white/10 hover:bg-white/20 w-8 h-8 active:scale-90 transition-all flex items-center justify-center">
+              <X className="w-4 h-4"/>
+            </Button>
+          </div>
+
+          <div className="space-y-6 pt-2" onClick={(e) => e.stopPropagation()}>
+            <div className="flex flex-col items-center text-center space-y-2">
+              <div className="w-12 h-12 rounded-full bg-brand-gold/10 border border-brand-gold/20 flex items-center justify-center">
+                <User className="w-5 h-5 text-brand-gold" />
+              </div>
+              <h2 className="text-xl font-extrabold uppercase tracking-widest text-white">PROFIL DE CONNEXION</h2>
+              <p className="text-white/50 text-[10px] sm:text-xs uppercase tracking-[0.2em]">Sélectionnez un profil pour vous connecter</p>
+            </div>
+
+            <div className="space-y-2.5 max-h-[50vh] overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-white/10">
+              {[
+                {
+                  role: 'client' as const,
+                  name: 'Client (Membre Élite)',
+                  desc: 'Espace Membre, objectifs, plannings',
+                  badge: 'Client',
+                  color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                },
+                {
+                  role: 'admin' as const,
+                  name: 'Directeur ONOA (Admin)',
+                  desc: 'Accès complet, configuration, coaches',
+                  badge: 'Admin',
+                  color: 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                },
+                {
+                  role: 'manager' as const,
+                  name: 'Gestionnaire ONOA',
+                  desc: 'Rapports, activités et abonnements',
+                  badge: 'Manager',
+                  color: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
+                },
+                {
+                  role: 'support' as const,
+                  name: 'Support & Assistance ONOA',
+                  desc: 'Gestion des messages et du support',
+                  badge: 'Assistant',
+                  color: 'bg-blue-500/10 text-blue-400 border-blue-500/20'
+                },
+                {
+                  role: 'dev' as const,
+                  name: 'Développeur Système',
+                  desc: 'Débogage et journal technique',
+                  badge: 'Dev',
+                  color: 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                }
+              ].map((mock) => (
+                <button 
+                  key={mock.role}
+                  onClick={() => {
+                    if (onQuickLogin) {
+                      onQuickLogin({
+                        fullName: mock.name,
+                        whatsapp: '0172501137',
+                        email: `${mock.role}@onoa.fitness`,
+                        gender: 'homme',
+                        age: '30/Jan/1995',
+                        goals: {
+                          primary: 'musculation',
+                          secondary: 'cardio',
+                          tertiary: 'récupération' as any
+                        },
+                        role: mock.role
+                      });
+                      setShowLoginSelection(false);
+                    }
+                  }}
+                  className="w-full p-3.5 rounded-xl bg-brand-dark-gray/30 border border-brand-border hover:border-brand-gold hover:bg-brand-dark-gray/60 transition-all flex items-center justify-between text-left group"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-xs text-white group-hover:text-brand-gold transition-colors">{mock.name}</span>
+                      <span className={`text-[8px] px-1.5 py-0.5 rounded uppercase font-black tracking-widest border ${mock.color}`}>
+                        {mock.badge}
+                      </span>
+                    </div>
+                    <p className="text-[10px] text-white/50">{mock.desc}</p>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-brand-gold opacity-40 group-hover:translate-x-1 group-hover:opacity-100 transition-all shrink-0" />
+                </button>
+              ))}
+            </div>
+
+            <Button 
+              onClick={() => setShowLoginSelection(false)}
+              className="w-full h-12 bg-white/5 hover:bg-white/10 text-white font-black uppercase tracking-widest text-[10px] rounded-xl transition-all"
+            >
+              Annuler
             </Button>
           </div>
         </DialogContent>

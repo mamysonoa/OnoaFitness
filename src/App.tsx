@@ -59,7 +59,7 @@ export default function App() {
             exit={{ opacity: 0, y: -20 }}
             className="w-full min-h-[100dvh] flex flex-col"
           >
-            <WelcomeScreen onStart={handleStart} config={config} onQuickLogin={handleOnboardingComplete} />
+            <WelcomeScreen onStart={handleStart} config={config} onQuickLogin={handleOnboardingComplete} user={user} />
           </motion.div>
         )}
 
