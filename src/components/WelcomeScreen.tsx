@@ -36,7 +36,11 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
   const [lightboxArray, setLightboxArray] = useState<any[]>([]);
   const [lightboxIndex, setLightboxIndex] = useState<number>(0);
   const [lightboxZoom, setLightboxZoom] = useState<number>(1);
+  const [isEditingZoom, setIsEditingZoom] = useState(false);
+  const [zoomInputValue, setZoomInputValue] = useState("");
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
+  
+  const ZOOM_STEPS = [1, 1.2, 1.5, 2];
   
   // Custom login state
   const [showLoginSelection, setShowLoginSelection] = useState(false);
@@ -664,50 +668,46 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
                   </TabsTrigger>
                 </TabsList>
                 
-                <TabsContent value="programme" className="flex-1 mt-0 outline-none min-h-0 relative overflow-hidden flex items-center justify-center bg-transparent border-none">
-                   <ScrollArea className="w-full h-full">
-                     <div className="flex flex-col items-center justify-center min-h-[55vh] sm:min-h-[75vh] w-full py-4 sm:py-8 lg:py-12 gap-6 font-sans">
-                       <img 
-                         src={getProgramUrl()} 
-                         alt="Programme visuel" 
-                         onClick={() => openLightbox({ type: 'photo', url: getProgramUrl(), title: "Programme" })}
-                         className="max-h-[55vh] sm:max-h-[65vh] md:max-h-[60vh] xl:max-h-[70vh] w-auto max-w-[90%] object-contain cursor-pointer transition-transform duration-300 hover:scale-[1.02] active:scale-[0.98] opacity-95 rounded-[12px] sm:rounded-[16px] md:rounded-[24px] shadow-2xl border border-white/5" 
-                       />
-                       <Button
-                         onClick={(e) => {
-                           e.stopPropagation();
-                           handleDownload(getProgramUrl(), 'ONOA_Fitness_Programme.png');
-                         }}
-                         className="bg-brand-dark-gray/60 border border-brand-gold/40 text-brand-gold hover:bg-brand-gold hover:text-black uppercase tracking-[0.2em] font-black text-[9px] sm:text-xs rounded-xl px-6 py-4 flex items-center gap-2 transition-all hover:scale-105 active:scale-95 duration-200"
-                       >
-                         <Download className="w-4 h-4" />
-                         Télécharger PNG
-                       </Button>
-                     </div>
-                   </ScrollArea>
+                <TabsContent value="programme" className="flex-1 mt-0 outline-none min-h-0 relative flex flex-col items-center justify-center bg-transparent border-none w-full gap-4 sm:gap-6 pb-2 sm:pb-4">
+                   <div className="flex-1 min-h-0 w-full flex items-center justify-center relative">
+                     <img 
+                       src={getProgramUrl()} 
+                       alt="Programme visuel" 
+                       onClick={() => openLightbox({ type: 'photo', url: getProgramUrl(), title: "Programme" })}
+                       className="w-full h-full max-w-[95%] object-contain cursor-pointer transition-transform duration-300 hover:scale-[1.02] active:scale-[0.98] opacity-95 rounded-[12px] sm:rounded-[16px] md:rounded-[24px] shadow-2xl border border-white/5" 
+                     />
+                   </div>
+                   <Button
+                     onClick={(e) => {
+                       e.stopPropagation();
+                       handleDownload(getProgramUrl(), 'ONOA_Fitness_Programme.png');
+                     }}
+                     className="bg-brand-dark-gray/60 border border-brand-gold/40 text-brand-gold shrink-0 hover:bg-brand-gold hover:text-black uppercase tracking-[0.2em] font-black text-[9px] sm:text-xs rounded-xl px-6 py-3 sm:py-4 flex items-center gap-2 transition-all hover:scale-105 active:scale-95 duration-200"
+                   >
+                     <Download className="w-4 h-4" />
+                     Télécharger PNG
+                   </Button>
                 </TabsContent>
                 
-                <TabsContent value="horaires" className="flex-1 mt-0 outline-none min-h-0 relative overflow-hidden flex items-center justify-center bg-transparent border-none">
-                   <ScrollArea className="w-full h-full">
-                     <div className="flex flex-col items-center justify-center min-h-[55vh] sm:min-h-[75vh] w-full py-4 sm:py-8 lg:py-12 gap-6 font-sans">
-                       <img 
-                         src={getScheduleUrl()} 
-                         alt="Horaires visuels" 
-                         onClick={() => openLightbox({ type: 'photo', url: getScheduleUrl(), title: "Horaires" })}
-                         className="max-h-[55vh] sm:max-h-[65vh] md:max-h-[60vh] xl:max-h-[70vh] w-auto max-w-[90%] object-contain cursor-pointer transition-transform duration-300 hover:scale-[1.02] active:scale-[0.98] opacity-95 rounded-[12px] sm:rounded-[16px] md:rounded-[24px] shadow-2xl border border-white/5" 
-                       />
-                       <Button
-                         onClick={(e) => {
-                           e.stopPropagation();
-                           handleDownload(getScheduleUrl(), 'ONOA_Fitness_Horaires.png');
-                         }}
-                         className="bg-brand-dark-gray/60 border border-brand-gold/40 text-brand-gold hover:bg-brand-gold hover:text-black uppercase tracking-[0.2em] font-black text-[9px] sm:text-xs rounded-xl px-6 py-4 flex items-center gap-2 transition-all hover:scale-105 active:scale-95 duration-200"
-                       >
-                         <Download className="w-4 h-4" />
-                         Télécharger PNG
-                       </Button>
-                     </div>
-                   </ScrollArea>
+                <TabsContent value="horaires" className="flex-1 mt-0 outline-none min-h-0 relative flex flex-col items-center justify-center bg-transparent border-none w-full gap-4 sm:gap-6 pb-2 sm:pb-4">
+                   <div className="flex-1 min-h-0 w-full flex items-center justify-center relative">
+                     <img 
+                       src={getScheduleUrl()} 
+                       alt="Horaires visuels" 
+                       onClick={() => openLightbox({ type: 'photo', url: getScheduleUrl(), title: "Horaires" })}
+                       className="w-full h-full max-w-[95%] object-contain cursor-pointer transition-transform duration-300 hover:scale-[1.02] active:scale-[0.98] opacity-95 rounded-[12px] sm:rounded-[16px] md:rounded-[24px] shadow-2xl border border-white/5" 
+                     />
+                   </div>
+                   <Button
+                     onClick={(e) => {
+                       e.stopPropagation();
+                       handleDownload(getScheduleUrl(), 'ONOA_Fitness_Horaires.png');
+                     }}
+                     className="bg-brand-dark-gray/60 border border-brand-gold/40 text-brand-gold shrink-0 hover:bg-brand-gold hover:text-black uppercase tracking-[0.2em] font-black text-[9px] sm:text-xs rounded-xl px-6 py-3 sm:py-4 flex items-center gap-2 transition-all hover:scale-105 active:scale-95 duration-200"
+                   >
+                     <Download className="w-4 h-4" />
+                     Télécharger PNG
+                   </Button>
                 </TabsContent>
              </Tabs>
            </div>
@@ -839,20 +839,58 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
                <Button 
                  variant="ghost" 
                  size="icon" 
-                 onClick={() => setLightboxZoom(prev => Math.max(1, prev - 0.5))}
+                 onClick={() => {
+                   const prevStep = [...ZOOM_STEPS].reverse().find(s => s < lightboxZoom) ?? 1;
+                   setLightboxZoom(prevStep);
+                 }}
                  disabled={lightboxZoom <= 1}
                  className="w-8 h-8 rounded-full text-white hover:text-black hover:bg-brand-gold disabled:opacity-30"
                >
                  <ZoomOut className="w-4 h-4" />
                </Button>
-               <span className="text-xs font-black min-w-[50px] text-center text-brand-gold font-mono uppercase">
-                 {Math.round(lightboxZoom * 100)}%
-               </span>
+               {isEditingZoom ? (
+                 <input
+                   autoFocus
+                   type="text"
+                   value={zoomInputValue}
+                   onChange={(e) => setZoomInputValue(e.target.value.replace(/[^0-9]/g, ''))}
+                   onBlur={() => {
+                     const val = parseFloat(zoomInputValue);
+                     if (!isNaN(val)) {
+                       setLightboxZoom(Math.min(2, Math.max(1, val / 100)));
+                     }
+                     setIsEditingZoom(false);
+                   }}
+                   onKeyDown={(e) => {
+                     if (e.key === 'Enter') {
+                       const val = parseFloat(zoomInputValue);
+                       if (!isNaN(val)) {
+                         setLightboxZoom(Math.min(2, Math.max(1, val / 100)));
+                       }
+                       setIsEditingZoom(false);
+                     }
+                   }}
+                   className="w-12 bg-transparent border-b border-brand-gold text-brand-gold text-xs font-black text-center focus:outline-none font-mono"
+                 />
+               ) : (
+                 <span 
+                   className="text-xs font-black min-w-[50px] text-center text-brand-gold font-mono uppercase cursor-pointer hover:text-white transition-colors"
+                   onClick={() => {
+                     setZoomInputValue(Math.round(lightboxZoom * 100).toString());
+                     setIsEditingZoom(true);
+                   }}
+                 >
+                   {Math.round(lightboxZoom * 100)}%
+                 </span>
+               )}
                <Button 
                  variant="ghost" 
                  size="icon" 
-                 onClick={() => setLightboxZoom(prev => Math.min(3, prev + 0.5))}
-                 disabled={lightboxZoom >= 3}
+                 onClick={() => {
+                   const nextStep = ZOOM_STEPS.find(s => s > lightboxZoom) ?? 2;
+                   setLightboxZoom(nextStep);
+                 }}
+                 disabled={lightboxZoom >= 2}
                  className="w-8 h-8 rounded-full text-white hover:text-black hover:bg-brand-gold disabled:opacity-30"
                >
                  <ZoomIn className="w-4 h-4" />
@@ -908,41 +946,40 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
 
              {/* Center display element (Zoomable / Scrollable Container) */}
              <div 
-               className={`w-full h-full flex overflow-auto no-scrollbar cursor-grab active:cursor-grabbing ${lightboxZoom > 1 ? 'items-start justify-start' : 'items-center justify-center'}`}
+               className="w-full h-full overflow-auto no-scrollbar cursor-grab active:cursor-grabbing relative"
                onClick={() => setLightboxItem(null)}
              >
-               {lightboxItem?.type === 'video' ? (
-                 <video 
-                   src={lightboxItem.url} 
-                   controls 
-                   autoPlay 
-                   playsInline 
-                   loop 
-                   className="max-w-full max-h-full object-contain shadow-2xl border border-white/10 bg-black rounded-lg sm:rounded-xl"
-                   onClick={(e) => e.stopPropagation()}
-                 />
-               ) : (
-                 <motion.div
-                   key={lightboxItem?.url}
-                   initial={{ opacity: 0, scale: 0.95 }}
-                   animate={{ opacity: 1, scale: 1 }}
-                   transition={{ duration: 0.4, ease: 'easeOut' }}
-                   className={`flex ${lightboxZoom > 1 ? 'items-start justify-start p-4' : 'items-center justify-center w-full h-full'}`}
-                   onClick={(e) => e.stopPropagation()}
-                 >
-                   <img 
+               <div className="min-w-full min-h-full flex items-center justify-center p-2 sm:p-4">
+                 {lightboxItem?.type === 'video' ? (
+                   <video 
+                     src={lightboxItem.url} 
+                     controls 
+                     autoPlay 
+                     playsInline 
+                     loop 
+                     className="max-w-[100vw] max-h-[85vh] object-contain shadow-2xl border border-white/10 bg-black rounded-lg sm:rounded-xl"
+                     onClick={(e) => e.stopPropagation()}
+                   />
+                 ) : (
+                   <motion.img
+                     key={lightboxItem?.url}
+                     initial={{ opacity: 0, scale: 0.95 }}
+                     animate={{ opacity: 1, scale: 1 }}
+                     transition={{ duration: 0.4, ease: 'easeOut' }}
                      src={lightboxItem?.url || undefined} 
                      alt={lightboxItem?.title || "Aperçu"} 
                      style={{
-                       width: lightboxZoom > 1 ? `${lightboxZoom * 100}%` : '100%',
-                       height: lightboxZoom > 1 ? `${lightboxZoom * 100}%` : '100%',
-                       maxHeight: lightboxZoom > 1 ? 'none' : '75vh',
+                       width: lightboxZoom > 1 ? `${lightboxZoom * 100}vw` : 'auto',
+                       height: lightboxZoom > 1 ? 'auto' : '100%',
+                       maxWidth: lightboxZoom > 1 ? 'none' : '100vw',
+                       maxHeight: lightboxZoom > 1 ? 'none' : '85vh',
                        objectFit: 'contain'
                      }}
+                     onClick={(e) => e.stopPropagation()}
                      className="shadow-[0_20px_50px_rgba(0,0,0,0.8)] border border-white/10 rounded-lg sm:rounded-2xl transition-all duration-200"
                    />
-                 </motion.div>
-               )}
+                 )}
+               </div>
              </div>
            </div>
         </DialogContent>
