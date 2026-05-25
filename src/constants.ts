@@ -104,8 +104,8 @@ export const DEFAULT_CONFIG = {
   virtualTourUrl: 'https://my.matterport.com/show/?m=example', // Placeholder for 3dvista/matterport
   virtualTourUrlSpa: 'https://aliceblue-rabbit-501531.hostingersite.com/onoa/onoaspa/',
   guideUrl: '', // Add link to guide here
-  programMediaUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=1200&auto=format&fit=crop',
-  scheduleMediaUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1200&auto=format&fit=crop',
+  programMediaUrl: 'https://ihzvgrjqyyufrjtsiprb.supabase.co/storage/v1/object/sign/Medias/images/affiche%201.png?token=eyJraWQiOiJzdG9yYWdlLXVybC1zaWduaW5nLWtleV9jNWZiMDlmZS0zYjFiLTQwZTMtYTBhNS00ZjRiYzczOWI0MTgiLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJNZWRpYXMvaW1hZ2VzL2FmZmljaGUgMS5wbmciLCJpYXQiOjE3Nzk3MTI1NzYsImV4cCI6MTgxMTI0ODU3Nn0.7NrSFA935IkOxb36RL3ncwWV1TC3cMn_E-vNPhSJqjA',
+  scheduleMediaUrl: 'https://ihzvgrjqyyufrjtsiprb.supabase.co/storage/v1/object/sign/Medias/images/HORAIRES%20ONOA.png?token=eyJraWQiOiJzdG9yYWdlLXVybC1zaWduaW5nLWtleV9jNWZiMDlmZS0zYjFiLTQwZTMtYTBhNS00ZjRiYzczOWI0MTgiLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJNZWRpYXMvaW1hZ2VzL0hPUkFJUkVTIE9OT0EucG5nIiwiaWF0IjoxNzc5NzEyNjU5LCJleHAiOjE4MTEyNDg2NTl9.y_HMip6XR8b-g2pQxQBjBIDcxI_5yyOOX33jNFntN9U',
   schedule: [
     { id: '1', day: 'Lundi', time: '08H00 - 08H45', class: 'GRIT', coach: 'SERGIUS' },
     { id: '2', day: 'Lundi', time: '19H00 - 19H45', class: 'BODY COMBAT', coach: 'JEMES' },

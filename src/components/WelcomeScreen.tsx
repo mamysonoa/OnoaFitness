@@ -8,15 +8,16 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { COACHES, DEFAULT_CONFIG } from '@/constants';
-import { AppConfig } from '@/types';
+import { AppConfig, UserProfile } from '@/types';
 import { QRCodeCanvas } from 'qrcode.react';
 
 interface WelcomeScreenProps {
   onStart: () => void;
   config: AppConfig;
+  onQuickLogin?: (profile: UserProfile) => void;
 }
 
-export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
+export function WelcomeScreen({ onStart, config, onQuickLogin }: WelcomeScreenProps) {
   const [showQRCode, setShowQRCode] = useState(false);
   const [showTour, setShowTour] = useState(false);
   const [showMedia, setShowMedia] = useState(false);
@@ -28,6 +29,29 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
   const [mediaType, setMediaType] = useState<'photos' | 'videos'>('videos');
   const [installPromptEvent, setInstallPromptEvent] = useState<any>(null);
   const [showInstallInstructions, setShowInstallInstructions] = useState(false);
+  const [showMapOverlay, setShowMapOverlay] = useState(true);
+
+  useEffect(() => {
+    if (showFullMap) {
+      setShowMapOverlay(true);
+    }
+  }, [showFullMap]);
+
+  const getProgramUrl = () => {
+    const url = config.programMediaUrl || DEFAULT_CONFIG.programMediaUrl;
+    if (!url || url === 'input_file_0.png' || url.startsWith('input_file_')) {
+      return 'https://ihzvgrjqyyufrjtsiprb.supabase.co/storage/v1/object/sign/Medias/images/affiche%201.png?token=eyJraWQiOiJzdG9yYWdlLXVybC1zaWduaW5nLWtleV9jNWZiMDlmZS0zYjFiLTQwZTMtYTBhNS00ZjRiYzczOWI0MTgiLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJNZWRpYXMvaW1hZ2VzL2FmZmljaGUgMS5wbmciLCJpYXQiOjE3Nzk3MTI1NzYsImV4cCI6MTgxMTI0ODU3Nn0.7NrSFA935IkOxb36RL3ncwWV1TC3cMn_E-vNPhSJqjA';
+    }
+    return url;
+  };
+
+  const getScheduleUrl = () => {
+    const url = config.scheduleMediaUrl || DEFAULT_CONFIG.scheduleMediaUrl;
+    if (!url || url === 'input_file_1.png' || url.startsWith('input_file_')) {
+      return 'https://ihzvgrjqyyufrjtsiprb.supabase.co/storage/v1/object/sign/Medias/images/HORAIRES%20ONOA.png?token=eyJraWQiOiJzdG9yYWdlLXVybC1zaWduaW5nLWtleV9jNWZiMDlmZS0zYjFiLTQwZTMtYTBhNS00ZjRiYzczOWI0MTgiLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJNZWRpYXMvaW1hZ2VzL0hPUkFJUkVTIE9OT0EucG5nIiwiaWF0IjoxNzc5NzEyNjU5LCJleHAiOjE4MTEyNDg2NTl9.y_HMip6XR8b-g2pQxQBjBIDcxI_5yyOOX33jNFntN9U';
+    }
+    return url;
+  };
 
   useEffect(() => {
     const handleBeforeInstallPrompt = (e: Event) => {
@@ -186,6 +210,83 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
                     CONTACT <span className="text-brand-gold">& ACCÈS</span>
                   </SheetTitle>
                 </SheetHeader>
+
+                {/* Quick Login Section */}
+                <div className="space-y-4">
+                  <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-gold opacity-60">Se Connecter Directement (Mock)</h3>
+                  <div className="grid grid-cols-1 gap-2">
+                    {[
+                      {
+                        role: 'client' as const,
+                        name: 'Client (Membre Élite)',
+                        desc: 'Espace Membre, objectifs, plannings',
+                        badge: 'Client',
+                        color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                      },
+                      {
+                        role: 'admin' as const,
+                        name: 'Directeur ONOA (Admin)',
+                        desc: 'Accès complet, configuration, coaches',
+                        badge: 'Admin',
+                        color: 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                      },
+                      {
+                        role: 'manager' as const,
+                        name: 'Gestionnaire ONOA',
+                        desc: 'Rapports, activités et abonnements',
+                        badge: 'Manager',
+                        color: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
+                      },
+                      {
+                        role: 'support' as const,
+                        name: 'Support & Assistance ONOA',
+                        desc: 'Gestion des messages et du support',
+                        badge: 'Assistant',
+                        color: 'bg-blue-500/10 text-blue-400 border-blue-500/20'
+                      },
+                      {
+                        role: 'dev' as const,
+                        name: 'Développeur Système',
+                        desc: 'Débogage et journal technique',
+                        badge: 'Dev',
+                        color: 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                      }
+                    ].map((mock) => (
+                      <button 
+                        key={mock.role}
+                        onClick={() => {
+                          if (onQuickLogin) {
+                            onQuickLogin({
+                              fullName: mock.name,
+                              whatsapp: '0172501137',
+                              email: `${mock.role}@onoa.fitness`,
+                              gender: 'homme',
+                              age: '30/Jan/1995',
+                              goals: {
+                                primary: 'musculation',
+                                secondary: 'cardio',
+                                tertiary: 'récupération' as any
+                              },
+                              role: mock.role
+                            });
+                          }
+                        }}
+                        className="w-full p-3.5 rounded-[12px] bg-brand-dark-gray/30 border border-brand-border hover:border-brand-gold hover:bg-brand-dark-gray/60 transition-all flex items-center justify-between text-left group"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-xs text-white group-hover:text-brand-gold transition-colors">{mock.name}</span>
+                            <span className={`text-[8px] px-1.5 py-0.5 rounded uppercase font-black tracking-widest border ${mock.color}`}>
+                              {mock.badge}
+                            </span>
+                          </div>
+                          <p className="text-[10px] text-white/50">{mock.desc}</p>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-brand-gold opacity-40 group-hover:translate-x-1 group-hover:opacity-100 transition-all shrink-0" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
                 <div className="space-y-4">
                   <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-gold opacity-60">Partager ONOA</h3>
@@ -407,8 +508,8 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
                 { value: "1:1", aspect: "aspect-square", maxCols: "md:grid-cols-3 lg:grid-cols-4" },
                 { value: "9:16", aspect: "aspect-[9/16]", maxCols: "md:grid-cols-3 lg:grid-cols-4 lg:gap-8" }
               ].map((layout) => (
-                <TabsContent key={layout.value} value={layout.value} className="flex-1 m-0 mt-0 outline-none min-h-0">
-                  <ScrollArea className="w-full h-full">
+                <TabsContent key={layout.value} value={layout.value} className="flex-1 m-0 mt-0 outline-none min-h-0 flex flex-col">
+                  <div className="w-full flex-1 overflow-y-auto pr-1 pb-16 select-none scrollbar-thin scrollbar-thumb-brand-gold/10">
                     <div className={`grid grid-cols-2 ${layout.maxCols} gap-4 sm:gap-6 pb-10`}>
                       {(config.mediaItems || DEFAULT_CONFIG.mediaItems || [])
                       .filter(item => item.format === layout.value && (mediaType === 'photos' ? item.type === 'photo' : item.type === 'video'))
@@ -455,7 +556,7 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
                         </motion.div>
                       ))}
                     </div>
-                  </ScrollArea>
+                  </div>
                 </TabsContent>
               ))}
             </Tabs>
@@ -546,12 +647,12 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
                 
                 <TabsContent value="programme" className="flex-1 mt-0 outline-none min-h-0 relative overflow-hidden flex items-center justify-center bg-transparent border-none">
                    <ScrollArea className="w-full h-full">
-                     <div className="flex items-center justify-center min-h-[55vh] sm:min-h-[64vh] w-full">
+                     <div className="flex items-center justify-center min-h-[55vh] sm:min-h-[75vh] w-full py-4 sm:py-8 lg:py-12">
                        <img 
-                         src={config.programMediaUrl || "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=1200&auto=format&fit=crop"} 
+                         src={getProgramUrl()} 
                          alt="Programme visuel" 
-                         onClick={() => setLightboxItem({ type: 'photo', url: config.programMediaUrl || "https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=1200&auto=format&fit=crop", title: "Programme" })}
-                         className="max-h-[60vh] sm:max-h-[68vh] w-auto max-w-full object-contain cursor-pointer transition-transform hover:scale-[1.01] active:scale-[0.98] opacity-95 rounded-[12px] sm:rounded-[20px]" 
+                         onClick={() => setLightboxItem({ type: 'photo', url: getProgramUrl(), title: "Programme" })}
+                         className="max-h-[70vh] sm:max-h-[80vh] md:max-h-[75vh] xl:max-h-[85vh] w-auto max-w-full object-contain cursor-pointer transition-transform hover:scale-[1.01] active:scale-[0.98] opacity-95 rounded-[8px] sm:rounded-[12px] md:rounded-[20px] shadow-2xl" 
                        />
                      </div>
                    </ScrollArea>
@@ -559,12 +660,12 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
                 
                 <TabsContent value="horaires" className="flex-1 mt-0 outline-none min-h-0 relative overflow-hidden flex items-center justify-center bg-transparent border-none">
                    <ScrollArea className="w-full h-full">
-                     <div className="flex items-center justify-center min-h-[55vh] sm:min-h-[64vh] w-full">
+                     <div className="flex items-center justify-center min-h-[55vh] sm:min-h-[75vh] w-full py-4 sm:py-8 lg:py-12">
                        <img 
-                         src={config.scheduleMediaUrl || "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1200&auto=format&fit=crop"} 
+                         src={getScheduleUrl()} 
                          alt="Horaires visuels" 
-                         onClick={() => setLightboxItem({ type: 'photo', url: config.scheduleMediaUrl || "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1200&auto=format&fit=crop", title: "Horaires" })}
-                         className="max-h-[60vh] sm:max-h-[68vh] w-auto max-w-full object-contain cursor-pointer transition-transform hover:scale-[1.01] active:scale-[0.98] opacity-95 rounded-[12px] sm:rounded-[20px]" 
+                         onClick={() => setLightboxItem({ type: 'photo', url: getScheduleUrl(), title: "Horaires" })}
+                         className="max-h-[70vh] sm:max-h-[80vh] md:max-h-[75vh] xl:max-h-[85vh] w-auto max-w-full object-contain cursor-pointer transition-transform hover:scale-[1.01] active:scale-[0.98] opacity-95 rounded-[8px] sm:rounded-[12px] md:rounded-[20px] shadow-2xl" 
                        />
                      </div>
                    </ScrollArea>
@@ -607,37 +708,59 @@ export function WelcomeScreen({ onStart, config }: WelcomeScreenProps) {
               </div>
 
               {/* Attrayant Responsive Panel Drawer ("Tiroir") - Fits iMac 27" to iPhone 4s perfectly */}
-              <div className="absolute bottom-0 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:left-8 z-10 w-full sm:w-[350px] max-h-[48vh] sm:max-h-[80vh] flex flex-col bg-black/85 backdrop-blur-2xl border-t sm:border border-white/10 p-5 sm:p-8 rounded-t-[28px] sm:rounded-[28px] shadow-[0_-8px_30px_rgba(0,0,0,0.6)] sm:shadow-[0_20px_50px_rgba(0,0,0,0.8)] shrink-0 overflow-y-auto no-scrollbar transition-transform duration-500">
-                 {/* Drag handle decoration for drawer style on mobile */}
-                 <div className="w-12 h-1.5 bg-white/20 rounded-full mx-auto mb-4 block sm:hidden shrink-0" />
-
-                 <div className="space-y-4 sm:space-y-5">
-                    <div>
-                       <h2 className="text-lg sm:text-2xl font-black text-brand-gold uppercase tracking-widest mb-1 italic">ONOA <span className="text-white">FITNESS</span></h2>
-                       <p className="text-[8px] sm:text-[10px] text-white/50 uppercase tracking-[0.3em] font-black">Abidjan, Côte d'Ivoire</p>
-                    </div>
-                    
-                    <div className="space-y-3 sm:space-y-4 border-t border-white/5 pt-3 sm:pt-4">
-                       <div className="flex items-start gap-3 sm:gap-4">
-                          <MapPin className="w-4 h-4 sm:w-5 sm:h-5 text-brand-gold shrink-0 mt-0.5" />
-                          <p className="text-[9px] sm:text-xs text-white/80 leading-relaxed font-bold uppercase tracking-wider">
-                             Djibi, Angré 8ème Tranche,<br />Carrefour EL Béthel
-                          </p>
-                       </div>
-                       <div className="flex items-center gap-3 sm:gap-4">
-                          <Instagram className="w-4 h-4 sm:w-5 sm:h-5 text-brand-gold shrink-0" />
-                          <p className="text-[9px] sm:text-xs text-white/60 font-bold uppercase tracking-widest">@onoa_fitness</p>
-                       </div>
+              {showMapOverlay ? (
+                 <div className="absolute bottom-0 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2 sm:left-8 z-10 w-full sm:w-[350px] max-h-[48vh] sm:max-h-[80vh] flex flex-col bg-black/85 backdrop-blur-2xl border-t sm:border border-white/10 p-5 sm:p-8 rounded-t-[28px] sm:rounded-[28px] shadow-[0_-8px_30px_rgba(0,0,0,0.6)] sm:shadow-[0_20px_50px_rgba(0,0,0,0.8)] shrink-0 overflow-y-auto no-scrollbar transition-transform duration-500">
+                    {/* Close Overlay Button */}
+                    <div className="absolute top-4 right-4 z-20">
+                       <Button 
+                         variant="ghost" 
+                         size="icon" 
+                         onClick={() => setShowMapOverlay(false)} 
+                         className="rounded-full w-8 h-8 text-white/40 hover:text-white hover:bg-white/10 flex items-center justify-center border-none"
+                       >
+                          <X className="w-4 h-4" />
+                       </Button>
                     </div>
 
-                    <Button 
-                       onClick={() => window.open('https://maps.app.goo.gl/Yy9P4XvG6XN9U7xT7', '_blank')}
-                       className="w-full h-11 sm:h-13 bg-brand-gold text-black font-black uppercase tracking-[0.2em] text-[10px] sm:text-xs rounded-xl hover:scale-102 active:scale-98 transition-all shadow-lg"
-                    >
-                       Itinéraire GPS
-                    </Button>
+                    {/* Drag handle decoration for drawer style on mobile */}
+                    <div className="w-12 h-1.5 bg-white/20 rounded-full mx-auto mb-4 block sm:hidden shrink-0" />
+
+                    <div className="space-y-4 sm:space-y-5">
+                       <div>
+                          <h2 className="text-lg sm:text-2xl font-black text-brand-gold uppercase tracking-widest mb-1 italic">ONOA <span className="text-white">FITNESS</span></h2>
+                          <p className="text-[8px] sm:text-[10px] text-white/50 uppercase tracking-[0.3em] font-black">Abidjan, Côte d'Ivoire</p>
+                       </div>
+                       
+                       <div className="space-y-3 sm:space-y-4 border-t border-white/5 pt-3 sm:pt-4">
+                          <div className="flex items-start gap-3 sm:gap-4">
+                             <MapPin className="w-4 h-4 sm:w-5 sm:h-5 text-brand-gold shrink-0 mt-0.5" />
+                             <p className="text-[9px] sm:text-xs text-white/80 leading-relaxed font-bold uppercase tracking-wider">
+                                Djibi, Angré 8ème Tranche,<br />Carrefour EL Béthel
+                             </p>
+                          </div>
+                          <div className="flex items-center gap-3 sm:gap-4">
+                             <Instagram className="w-4 h-4 sm:w-5 sm:h-5 text-brand-gold shrink-0" />
+                             <p className="text-[9px] sm:text-xs text-white/60 font-bold uppercase tracking-widest">@onoa_fitness</p>
+                          </div>
+                       </div>
+
+                       <Button 
+                          onClick={() => window.open('https://maps.app.goo.gl/Yy9P4XvG6XN9U7xT7', '_blank')}
+                          className="w-full h-11 sm:h-13 bg-brand-gold text-black font-black uppercase tracking-[0.2em] text-[10px] sm:text-xs rounded-xl hover:scale-102 active:scale-98 transition-all shadow-lg"
+                       >
+                          Itinéraire GPS
+                       </Button>
+                    </div>
                  </div>
-              </div>
+              ) : (
+                 <Button
+                   onClick={() => setShowMapOverlay(true)}
+                   className="absolute bottom-6 left-6 z-[410] h-11 bg-black/95 backdrop-blur-md border border-brand-gold/30 text-brand-gold font-bold uppercase tracking-widest text-[9px] sm:text-[10px] rounded-full px-5 flex items-center gap-2 hover:bg-brand-gold hover:text-black transition-all shadow-2xl hover:scale-105 active:scale-95 duration-200"
+                 >
+                    <MapPin className="w-3.5 h-3.5 animate-bounce" />
+                    Coordonnées ONOA
+                 </Button>
+              )}
            </div>
         </DialogContent>
       </Dialog>
