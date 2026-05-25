@@ -1,0 +1,12 @@
+{
+  "name": "node-domexception",
+  "version": "1.0.0",
+  "main": "index.cjs",
+  "type": "module",
+  "exports": {
+    ".": {
+      "import": "./index.js",
+      "require": "./index.cjs"
+    }
+  }
+}
