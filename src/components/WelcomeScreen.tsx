@@ -11,6 +11,23 @@ import { COACHES, DEFAULT_CONFIG } from '@/constants';
 import { AppConfig, UserProfile } from '@/types';
 import { QRCodeCanvas } from 'qrcode.react';
 
+const isFacebookUrl = (url: string) => {
+  if (!url) return false;
+  return url.includes('facebook.com') || url.includes('fb.watch') || url.includes('fb.gg');
+};
+
+const getFacebookEmbedUrl = (url: string) => {
+  if (!url) return '';
+  let cleanUrl = url.trim();
+  try {
+    const urlObj = new URL(cleanUrl);
+    cleanUrl = `${urlObj.protocol}//${urlObj.hostname}${urlObj.pathname}`;
+  } catch (e) {
+    // Keep raw URL if URL parsing fails
+  }
+  return `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(cleanUrl)}&show_text=false&t=0&autoplay=1&mute=0&height=100%&width=100%`;
+};
+
 interface WelcomeScreenProps {
   onStart: () => void;
   config: AppConfig;
@@ -39,6 +56,7 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
   const [isEditingZoom, setIsEditingZoom] = useState(false);
   const [zoomInputValue, setZoomInputValue] = useState("");
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
+  const [touchStartY, setTouchStartY] = useState<number | null>(null);
   
   const ZOOM_STEPS = [1, 1.2, 1.5, 2];
   
@@ -107,18 +125,43 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
 
   const handleTouchStart = (e: React.TouchEvent) => {
     setTouchStartX(e.touches[0].clientX);
+    setTouchStartY(e.touches[0].clientY);
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartX === null) return;
+    if (touchStartX === null || touchStartY === null) return;
     const touchEndX = e.changedTouches[0].clientX;
+    const touchEndY = e.changedTouches[0].clientY;
+    
     const diffX = touchStartX - touchEndX;
-    if (diffX > 50) {
-      handleNextMedia();
-    } else if (diffX < -50) {
-      handlePrevMedia();
+    const diffY = touchStartY - touchEndY;
+    
+    // Determine the primary swipe gesture dimension
+    if (Math.abs(diffY) > Math.abs(diffX)) {
+      // Vertical TikTok-style swipe
+      if (Math.abs(diffY) > 40) {
+        if (diffY > 0) {
+          // Swiped up -> next item
+          handleNextMedia();
+        } else {
+          // Swiped down -> previous item
+          handlePrevMedia();
+        }
+      }
+    } else {
+      // Horizontal swipe
+      if (Math.abs(diffX) > 40) {
+        if (diffX > 0) {
+          // Swiped left -> next item
+          handleNextMedia();
+        } else {
+          // Swiped right -> previous item
+          handlePrevMedia();
+        }
+      }
     }
     setTouchStartX(null);
+    setTouchStartY(null);
   };
 
   // Download media files securely with fallback mechanisms
@@ -180,8 +223,21 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
 
   // Scroll handlers and setup 
   useEffect(() => {
-    // Initial effect setup if needed
-  }, []);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!lightboxItem) return;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        handleNextMedia();
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        handlePrevMedia();
+      } else if (e.key === 'Escape') {
+        setLightboxItem(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [lightboxItem, lightboxIndex, lightboxArray]);
 
   return (
     <div className="relative min-h-[100dvh] w-full flex flex-col items-center justify-start sm:justify-center p-4 sm:p-8 pt-16 sm:pt-20 lg:pt-24 pb-12 sm:pb-16 overflow-x-hidden overflow-y-auto no-scrollbar bg-black landscape:justify-start">
@@ -545,15 +601,24 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
                           style={{ borderRadius: '4%' }}
                         >
                           {item.type === 'video' ? (
-                            <video 
-                              src={item.url} 
-                              muted 
-                              loop 
-                              playsInline 
-                              autoPlay
-                              className="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" 
-                              style={{ borderRadius: '4%' }}
-                            />
+                            item.url.includes('facebook.com') ? (
+                              <div className="w-full h-full bg-brand-dark-gray flex flex-col items-center justify-center gap-3 opacity-80 group-hover:opacity-100 transition-opacity">
+                                <Facebook className="w-10 h-10 text-brand-gold" />
+                                <div className="px-3 py-1 bg-brand-gold/10 border border-brand-gold/20 rounded-full">
+                                  <span className="text-[10px] font-black text-brand-gold uppercase tracking-widest">Regarder</span>
+                                </div>
+                              </div>
+                            ) : (
+                              <video 
+                                src={item.url} 
+                                muted 
+                                loop 
+                                playsInline 
+                                autoPlay
+                                className="w-full h-full object-cover opacity-60 group-hover:opacity-100 transition-opacity" 
+                                style={{ borderRadius: '4%' }}
+                              />
+                            )
                           ) : (
                             <img 
                               src={item.url} 
@@ -805,12 +870,12 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
       <Dialog open={!!lightboxItem} onOpenChange={(open) => !open && setLightboxItem(null)}>
         <DialogContent 
           showCloseButton={false} 
-          className="w-full h-full sm:w-[95vw] sm:h-[90vh] md:max-w-[1300px] md:max-h-[850px] p-0 m-0 border-none sm:border sm:border-white/10 bg-black/98 backdrop-blur-3xl rounded-none sm:rounded-[32px] flex items-center justify-center z-[500] sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 select-none"
+          className="w-full h-full md:w-[94vw] md:h-[94vh] md:max-w-[1450px] md:max-h-[920px] p-0 m-0 border-none md:border md:border-white/10 bg-black/95 md:bg-black/90 backdrop-blur-3xl rounded-none md:rounded-[48px] flex flex-col z-[500] md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 select-none overflow-hidden transition-all duration-300"
         >
            <DialogTitle className="sr-only">Aperçu Complet</DialogTitle>
            
            {/* Top UI Bar */}
-           <div className="absolute top-4 left-6 right-6 flex items-center justify-between z-[520]" onClick={(e) => e.stopPropagation()}>
+           <div className="shrink-0 w-full h-20 flex items-center justify-between px-6 sm:px-8 pt-4 pb-2 z-50 bg-gradient-to-b from-black/85 to-transparent" onClick={(e) => e.stopPropagation()}>
              {/* Title Metadatas */}
              <div className="text-white/80 font-black uppercase tracking-widest text-[9px] sm:text-xs bg-black/40 backdrop-blur-md px-4 py-2 rounded-full border border-white/5 font-sans">
                {lightboxItem?.title || "Aperçu"} 
@@ -824,7 +889,7 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
                variant="secondary" 
                size="icon" 
                onClick={() => setLightboxItem(null)} 
-               className="rounded-full bg-brand-gold text-black border-none hover:bg-white hover:text-black w-10 h-10 sm:w-12 sm:h-12 shadow-2xl transition-all hover:scale-110 active:scale-90 flex items-center justify-center shrink-0"
+               className="rounded-full border border-brand-gold/30 hover:border-brand-gold bg-black/40 text-brand-gold hover:text-black hover:bg-brand-gold w-10 h-10 sm:w-11 sm:h-11 shadow-xl hover:scale-105 active:scale-95 transition-all duration-300 flex items-center justify-center shrink-0"
              >
                <X className="w-5 h-5 sm:w-6 sm:h-6"/>
              </Button>
@@ -951,15 +1016,30 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
              >
                <div className="min-w-full min-h-full flex items-center justify-center p-2 sm:p-4">
                  {lightboxItem?.type === 'video' ? (
-                   <video 
-                     src={lightboxItem.url} 
-                     controls 
-                     autoPlay 
-                     playsInline 
-                     loop 
-                     className="max-w-[100vw] max-h-[85vh] object-contain shadow-2xl border border-white/10 bg-black rounded-lg sm:rounded-xl"
-                     onClick={(e) => e.stopPropagation()}
-                   />
+                   lightboxItem.url.includes('facebook.com') ? (
+                     <div className={`relative bg-black rounded-2xl overflow-hidden shadow-[0_25px_60px_rgba(0,0,0,0.85)] border border-white/10 flex items-center justify-center ${lightboxItem.format === '9:16' ? 'h-full aspect-[9/16] max-h-full max-w-full' : lightboxItem.format === '1:1' ? 'h-full aspect-square max-h-full max-w-full' : 'w-full max-w-[900px] aspect-video'}`} onClick={(e) => e.stopPropagation()}>
+                       <iframe 
+                         src={getFacebookEmbedUrl(lightboxItem.url)}
+                         width="100%"
+                         height="100%"
+                         style={{ border: 'none', overflow: 'hidden' }}
+                         allowFullScreen={true}
+                         allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+                         onClick={(e) => e.stopPropagation()}
+                         className="w-full h-full"
+                       />
+                     </div>
+                   ) : (
+                     <video 
+                       src={lightboxItem.url} 
+                       controls 
+                       autoPlay 
+                       playsInline 
+                       loop 
+                       className={`max-h-full max-w-full object-contain shadow-[0_25px_60px_rgba(0,0,0,0.85)] border border-white/10 bg-black rounded-2xl select-none ${lightboxItem.format === '9:16' ? 'aspect-[9/16]' : lightboxItem.format === '1:1' ? 'aspect-square' : 'aspect-video'}`}
+                       onClick={(e) => e.stopPropagation()}
+                     />
+                   )
                  ) : (
                    <motion.img
                      key={lightboxItem?.url}
@@ -971,8 +1051,8 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
                      style={{
                        width: lightboxZoom > 1 ? `${lightboxZoom * 100}vw` : 'auto',
                        height: lightboxZoom > 1 ? 'auto' : '100%',
-                       maxWidth: lightboxZoom > 1 ? 'none' : '100vw',
-                       maxHeight: lightboxZoom > 1 ? 'none' : '85vh',
+                       maxWidth: lightboxZoom > 1 ? 'none' : '100%',
+                       maxHeight: lightboxZoom > 1 ? 'none' : '100%',
                        objectFit: 'contain'
                      }}
                      onClick={(e) => e.stopPropagation()}
