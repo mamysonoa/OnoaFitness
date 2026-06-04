@@ -10,6 +10,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { COACHES, DEFAULT_CONFIG } from '@/constants';
 import { AppConfig, UserProfile } from '@/types';
 import { QRCodeCanvas } from 'qrcode.react';
+import { toast } from 'sonner';
 
 const isFacebookUrl = (url: string) => {
   if (!url) return false;
@@ -217,7 +218,15 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
         title: 'ONOA Fitness',
         text: 'Découvrez l\'élite du fitness digital à Abidjan.',
         url: window.location.href,
-      }).catch(console.error);
+      }).catch((err) => {
+        if (err.name !== 'AbortError') {
+          navigator.clipboard.writeText(window.location.href);
+          toast.success("Lien copié dans le presse-papier !");
+        }
+      });
+    } else {
+      navigator.clipboard.writeText(window.location.href);
+      toast.success("Lien copié dans le presse-papier !");
     }
   };
 
@@ -376,15 +385,27 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
                     </button>
                     <button onClick={handleNativeShare} className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-brand-dark-gray border border-brand-border flex flex-col justify-center items-center gap-1 hover:border-brand-gold transition-colors">
                       <Share2 className="w-5 h-5 text-white" />
-                      <span className="text-[8px] uppercase font-bold text-white/50">Partager</span>
+                      <span className="text-[8px] uppercase font-bold text-white/50">Partage</span>
                     </button>
-                    <button onClick={() => setShowQRCode(true)} className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-brand-dark-gray border border-brand-border flex flex-col justify-center items-center gap-1 hover:border-brand-gold transition-colors">
-                      <QrCode className="w-5 h-5 text-white" />
-                      <span className="text-[8px] uppercase font-bold text-white/50">QRCode</span>
+                    <button onClick={() => { navigator.clipboard.writeText(window.location.href); toast.success("Lien copié !"); }} className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-brand-dark-gray border border-brand-border flex flex-col justify-center items-center gap-1 hover:border-brand-gold transition-colors">
+                      <Link2 className="w-5 h-5 text-white" />
+                      <span className="text-[8px] uppercase font-bold text-white/50">Copier</span>
                     </button>
                     <a href="https://wa.me/2250172501137" target="_blank" rel="noreferrer" className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-[#25D366]/10 border border-[#25D366]/20 flex flex-col justify-center items-center gap-1 hover:border-[#25D366] transition-colors">
                       <MessageCircle className="w-5 h-5 text-[#25D366]" />
                       <span className="text-[8px] uppercase font-bold text-[#25D366]/80">WhatsApp</span>
+                    </a>
+                    <a href="https://instagram.com/onoa_fitness" target="_blank" rel="noreferrer" className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-[#E1306C]/10 border border-[#E1306C]/20 flex flex-col justify-center items-center gap-1 hover:border-[#E1306C] transition-colors">
+                      <Instagram className="w-5 h-5 text-[#E1306C]" />
+                      <span className="text-[8px] uppercase font-bold text-[#E1306C]/80">Instagram</span>
+                    </a>
+                    <a href="#" target="_blank" rel="noreferrer" className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-[#00f2fe]/10 border border-[#00f2fe]/20 flex flex-col justify-center items-center gap-1 hover:border-[#00f2fe] transition-colors">
+                      <Video className="w-5 h-5 text-[#00f2fe]" />
+                      <span className="text-[8px] uppercase font-bold text-[#00f2fe]/80">TikTok</span>
+                    </a>
+                    <a href="#" target="_blank" rel="noreferrer" className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-[#FFFC00]/10 border border-[#FFFC00]/20 flex flex-col justify-center items-center gap-1 hover:border-[#FFFC00] transition-colors">
+                      <Camera className="w-5 h-5 text-[#FFFC00]" />
+                      <span className="text-[8px] uppercase font-bold text-[#FFFC00]/80">Snapchat</span>
                     </a>
                   </div>
                 </div>
@@ -469,15 +490,17 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
           transition={{ duration: 0.8, ease: "easeOut" }}
           className={`flex ${logoAlignmentClass} w-full mb-6 sm:mb-10 px-4 shrink-0 landscape:mb-4`}
         >
-          <img 
-            src={config.logoUrl || undefined} 
-            alt="ONOA Logo" 
-            style={{ 
-              width: Math.max(140, config.logoSize),
-              mixBlendMode: 'screen' 
-            }}
-            className="object-contain max-h-[120px] sm:max-h-none"
-          />
+          <a href="https://ihzvgrjqyyufrjtsiprb.supabase.co/storage/v1/object/public/Medias/images/" target="_blank" rel="noopener noreferrer">
+            <img 
+              src={config.logoUrl || undefined} 
+              alt="ONOA Logo" 
+              style={{ 
+                width: Math.max(140, config.logoSize),
+                mixBlendMode: 'screen' 
+              }}
+              className="object-contain max-h-[120px] sm:max-h-none hover:scale-105 transition-transform"
+            />
+          </a>
         </motion.div>
 
         <motion.div
@@ -506,12 +529,12 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
             onClick={onStart}
             className="w-full h-14 sm:h-18 lg:h-20 text-xs sm:text-base font-black rounded-[12px] sm:rounded-3xl glass text-brand-gold border border-brand-gold/30 shadow-[0_0_60px_rgba(199,162,124,0.25)] hover:bg-white/10 hover:border-brand-gold/50 transition-all active:scale-[0.98] uppercase tracking-[0.4em]"
           >
-            Accès Membre
+            {user ? "Tableau de Bord" : "Accès Membre"}
             <ChevronRight className="ml-2 sm:ml-4 w-5 h-5 sm:w-6 sm:h-6 text-brand-gold" />
           </Button>
 
           <p className="text-[0.55rem] sm:text-[0.7rem] text-center text-muted-foreground mt-4 sm:mt-6 uppercase tracking-[0.4em] opacity-40 font-black landscape:mt-3">
-            Moins de 20 secondes pour commencer
+            {user ? "Votre espace personnel à un clic" : "Moins de 20 secondes pour commencer"}
           </p>
         </motion.div>
       </div>
@@ -1257,7 +1280,7 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
               <p className="text-white/50 text-[10px] sm:text-xs uppercase tracking-[0.2em]">Sélectionnez un profil pour vous connecter</p>
             </div>
 
-            <div className="space-y-2.5 max-h-[50vh] overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-white/10">
+            <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2 pb-4 scrollbar-thin scrollbar-thumb-white/10">
               {[
                 {
                   role: 'client' as const,

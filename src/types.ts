@@ -13,6 +13,7 @@ export type FitnessGoal =
 export interface UserProfile {
   fullName: string;
   whatsapp: string;
+  secondaryWhatsapp?: string;
   email?: string;
   gender: 'homme' | 'femme' | 'autre';
   age: string;
@@ -57,6 +58,7 @@ export interface AppConfig {
   scheduleTabTitle?: string;
   schedule?: ScheduleItem[];
   mediaItems?: MediaItem[];
+  goalGalleries?: Record<string, string[]>;
 }
 
 export interface Coach {

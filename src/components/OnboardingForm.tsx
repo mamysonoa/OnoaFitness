@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import { UserProfile, FitnessGoal, UserRole, AppConfig } from '@/types';
 import { FITNESS_GOALS } from '@/constants';
 import { ChevronLeft, ChevronRight, CheckCircle2, User, Phone, Target, Trophy, ArrowLeft, MoreHorizontal, Download } from 'lucide-react';
+import confetti from 'canvas-confetti';
 import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface OnboardingFormProps {
@@ -77,6 +78,28 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
   const nextStep = () => setStep((s) => s + 1);
   const prevStep = () => setStep((s) => s - 1);
 
+  useEffect(() => {
+    if (step === 6) {
+      const duration = 3 * 1000;
+      const animationEnd = Date.now() + duration;
+      const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 100 };
+
+      const randomInRange = (min: number, max: number) => Math.random() * (max - min) + min;
+
+      const interval: any = setInterval(function() {
+        const timeLeft = animationEnd - Date.now();
+
+        if (timeLeft <= 0) {
+          return clearInterval(interval);
+        }
+
+        const particleCount = 50 * (timeLeft / duration);
+        confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+        confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+      }, 250);
+    }
+  }, [step]);
+
   const handleGoalToggle = (goal: FitnessGoal, priority: 'primary' | 'secondary' | 'tertiary') => {
     setFormData(prev => ({
       ...prev,
@@ -95,7 +118,7 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
   
   const AgePicker = () => {
     const days = Array.from({ length: 31 }, (_, i) => (i + 1).toString().padStart(2, '0'));
-    const months = ['Jan', 'Féb', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
+    const months = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
     const currentYear = new Date().getFullYear();
     const years = Array.from({ length: 110 }, (_, i) => (currentYear - i).toString());
 
@@ -127,12 +150,13 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
           <select 
             value={current} 
             onChange={(e) => onSelect(e.target.value)}
-            className="w-full h-14 sm:h-16 appearance-none bg-black/50 border border-brand-border rounded-xl text-center text-sm sm:text-lg font-black text-white focus:outline-none focus:border-brand-gold focus:ring-1 focus:ring-brand-gold transition-all"
+            className="w-full h-14 sm:h-16 appearance-none bg-black/50 border border-brand-border rounded-xl text-center text-sm sm:text-lg font-black text-white px-4 focus:outline-none focus:border-brand-gold focus:ring-1 focus:ring-brand-gold transition-all"
+            style={{ textAlignLast: 'center' }}
           >
             {items.map(item => <option key={item} value={item} className="bg-brand-dark-gray text-white">{item}</option>)}
           </select>
-          <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none opacity-50">
-            <svg width="10" height="6" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none opacity-60 text-brand-gold">
+            <svg width="10" height="6" viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 sm:w-4 sm:h-4">
               <path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
           </div>
@@ -215,7 +239,7 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
                 <Label className="text-[10px] uppercase tracking-[0.2em] text-white opacity-50 ml-1 block mb-3">Genre</Label>
                 <div className="flex justify-between items-center gap-3">
                   {['femme', 'homme'].map((g) => (
-                    <button key={g} onClick={() => setFormData({ ...formData, gender: g as any })} className={`flex-1 h-14 rounded-xl border-2 transition-all flex items-center justify-center gap-2 ${formData.gender === g ? 'bg-brand-gold border-brand-gold text-black font-black shadow-[0_0_20px_rgba(199,162,124,0.2)]' : 'bg-black border-brand-border text-white/40 hover:border-white/20'}`}>
+                    <button key={g} onClick={() => setFormData({ ...formData, gender: g as any })} className={`flex-1 h-14 rounded-xl border-2 transition-all flex items-center justify-center gap-2 ${formData.gender === g ? 'bg-brand-gold/70 border-brand-gold/40 text-black font-black shadow-[0_0_20px_rgba(199,162,124,0.1)]' : 'bg-black border-brand-border text-white/40 hover:border-white/20'}`}>
                       <span className="text-xs uppercase tracking-[0.1em] font-black">{g}</span>
                     </button>
                   ))}
@@ -237,7 +261,7 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
 
       case 2:
         const dobArr = (formData.age || '20/Mai/2000').split('/');
-        const months = ['Jan', 'Féb', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
+        const months = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
         const mIdx = months.indexOf(dobArr[1]);
         const birthDate = new Date(parseInt(dobArr[2]), mIdx === -1 ? 4 : mIdx, parseInt(dobArr[0]));
         const today = new Date(2026, 4, 20);
@@ -296,9 +320,7 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
                 .map((goal) => (
                 <button 
                   key={goal.label} 
-                  onClick={() => {
-                    handleGoalToggle(goal.label, priorityKey);
-                  }} 
+                  onClick={() => handleGoalToggle(goal.label, priorityKey)} 
                   className={`p-3 sm:p-4 rounded-xl border text-[10px] sm:text-xs font-black uppercase tracking-wider transition-all text-center flex flex-col items-center gap-2 ${formData.goals?.[priorityKey] === goal.label ? 'bg-brand-gold border-brand-gold text-black scale-105 shadow-xl' : 'bg-black/50 border-brand-border text-white/40 hover:border-brand-gold/30'}`}
                 >
                   <span className="text-base sm:text-xl opacity-60">
@@ -372,8 +394,8 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
               <div className="bg-brand-dark-gray/50 p-6 sm:p-8 rounded-[28px] sm:rounded-[36px] border border-brand-gold/20 shadow-inner relative group">
                 <div className="absolute inset-0 bg-gradient-to-br from-brand-gold/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity rounded-[28px] sm:rounded-[36px]" />
                 <p className="text-brand-gold text-[9px] sm:text-[10px] font-black uppercase tracking-[0.3em] mb-2">Récompense Membre</p>
-                <p className="text-white text-xl sm:text-2xl font-black uppercase italic tracking-tight">1 SHAKE <span className="text-brand-gold">SIGNATURE</span></p>
-                <p className="text-white/30 text-[8px] uppercase tracking-widest mt-2">Valable au lounge ONOA</p>
+                <p className="text-white text-lg sm:text-2xl font-black uppercase italic tracking-tight leading-tight">1 SÉANCE <span className="text-brand-gold">OFFERTE</span></p>
+                <p className="text-white/40 text-[9px] uppercase tracking-widest mt-2 font-bold">Valeur : 5,000 F CFA</p>
               </div>
             </div>
             
@@ -387,7 +409,7 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
                 </a>
               )}
 
-              <Button onClick={nextStep} className="w-full h-16 sm:h-20 bg-white text-black font-black text-[11px] sm:text-sm rounded-2xl hover:bg-brand-gold transition-all shadow-[0_20px_40px_rgba(255,255,255,0.1)] uppercase tracking-[0.3em] active:scale-[0.98]">
+              <Button onClick={() => onComplete({ ...formData, role: 'client' } as UserProfile)} className="w-full h-16 sm:h-20 bg-white text-black font-black text-[11px] sm:text-sm rounded-2xl hover:bg-brand-gold transition-all shadow-[0_20px_40px_rgba(255,255,255,0.1)] uppercase tracking-[0.3em] active:scale-[0.98]">
                 Découvrir l'Expérience
               </Button>
             </div>
@@ -431,7 +453,7 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
 
   return (
     <div className="relative h-full w-full flex flex-col items-center justify-start py-4 sm:py-6 px-4 sm:p-8 sm:pt-12 overflow-y-auto overflow-x-hidden no-scrollbar bg-black">
-      <div className="w-full max-w-sm flex items-center justify-between mb-4 sm:mb-8 mt-1 sm:mt-0 flex-shrink-0">
+      <div className="w-full max-w-sm sm:max-w-xl md:max-w-2xl flex items-center justify-between mb-4 sm:mb-8 mt-1 sm:mt-0 flex-shrink-0">
         <Button onClick={step === 1 ? onBackToHome : prevStep} variant="ghost" className="text-white/40 hover:text-brand-gold group h-8 sm:h-10 px-2 sm:px-4">
           <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5 mr-1 sm:mr-2 group-hover:-translate-x-1 transition-transform" />
           <span className="text-[10px] sm:text-xs font-bold uppercase tracking-widest">Retour</span>
@@ -445,7 +467,7 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
         )}
       </div>
 
-      <div className="w-full max-w-md z-10 flex-1 flex flex-col justify-start sm:justify-center py-2">
+      <div className="w-full max-w-md sm:max-w-xl md:max-w-2xl z-10 flex-1 flex flex-col justify-start sm:justify-center py-2">
         <div className="mb-4 sm:mb-8 text-center flex-shrink-0">
             <h1 className="text-[8px] sm:text-[10px] font-bold text-brand-gold uppercase tracking-[0.4em] mb-1">Accès Instantané</h1>
             <p className="text-base sm:text-xl font-extrabold text-white leading-tight">Finalisez votre profil athlète</p>

@@ -8,6 +8,8 @@ import { DEFAULT_CONFIG } from './constants';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 
+import { Toaster, toast } from 'sonner';
+
 export default function App() {
   const [view, setView] = useState<'welcome' | 'onboarding' | 'dashboard'>('welcome');
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -28,7 +30,11 @@ export default function App() {
   }, []);
 
   const handleStart = () => {
-    setView('onboarding');
+    if (user) {
+      setView('dashboard');
+    } else {
+      setView('onboarding');
+    }
   };
 
   const handleOnboardingComplete = (profile: UserProfile) => {
@@ -47,6 +53,31 @@ export default function App() {
     setUser(null);
     setView('welcome');
   };
+
+  const handleHome = () => {
+    setView('welcome');
+  };
+
+  useEffect(() => {
+    const styleId = 'cxgenie-visibility-style';
+    let styleEl = document.getElementById(styleId) as HTMLStyleElement;
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = styleId;
+      document.head.appendChild(styleEl);
+    }
+    
+    // Hide CXGenie on onboarding and dashboard
+    if (view === 'onboarding' || view === 'dashboard') {
+      styleEl.innerHTML = `
+        #cxgenie-widget, iframe[src*="cxgenie"], .cg-widget-wrapper, div[data-aid="9fe5b3a7-9221-4259-a42c-c28a3e351951"] {
+          display: none !important;
+        }
+      `;
+    } else {
+      styleEl.innerHTML = '';
+    }
+  }, [view]);
 
   return (
     <div className="min-h-screen bg-black text-foreground selection:bg-brand-gold/30 flex flex-col items-center justify-center overflow-hidden">
@@ -87,11 +118,14 @@ export default function App() {
               user={user} 
               config={config} 
               onLogout={handleLogout} 
+              onHome={handleHome}
               onUpdateConfig={handleUpdateConfig}
+              onUpdateUser={setUser}
             />
           </motion.div>
         )}
       </AnimatePresence>
+      <Toaster theme="dark" position="top-center" toastOptions={{ style: { background: '#111', color: '#fff', border: '1px solid #333' } }} />
       <Analytics />
       <SpeedInsights />
     </div>
