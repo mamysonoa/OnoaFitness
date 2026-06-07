@@ -79,6 +79,42 @@ export default function App() {
     }
   }, [view]);
 
+  // Load and configure CXGenie widget dynamically based on user session
+  useEffect(() => {
+    // 1. Remove any existing CXGenie script to allow clean reloading
+    const existingScript = document.querySelector('script[src*="cxgenie.ai/widget.js"]');
+    if (existingScript) {
+      existingScript.remove();
+    }
+    
+    // Also remove the widget container and iframe to force a complete reload
+    const widgetContainers = document.querySelectorAll('#cxgenie-widget, .cg-widget-wrapper, iframe[src*="cxgenie"]');
+    widgetContainers.forEach(el => el.remove());
+
+    // 2. Create and append the new script element
+    const script = document.createElement('script');
+    script.src = "https://widget.cxgenie.ai/widget.js";
+    script.setAttribute('data-aid', '9fe5b3a7-9221-4259-a42c-c28a3e351951');
+    script.setAttribute('data-lang', 'fr');
+
+    if (user) {
+      // Custom Auth credentials to skip info capture form inside chatbot
+      script.setAttribute('data-token', user.whatsapp); 
+      script.setAttribute('data-user-id', user.whatsapp);
+      script.setAttribute('data-name', user.fullName);
+      script.setAttribute('data-phone', user.whatsapp);
+      if (user.email) {
+        script.setAttribute('data-email', user.email);
+      }
+    }
+
+    document.head.appendChild(script);
+
+    return () => {
+      script.remove();
+    };
+  }, [user]);
+
   return (
     <div className="min-h-screen bg-black text-foreground selection:bg-brand-gold/30 flex flex-col items-center justify-center overflow-hidden">
       <AnimatePresence mode="wait">

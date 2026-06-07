@@ -779,18 +779,20 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
                            
                            {/* QR Code Container with 12% rounded corners */}
                            <div 
-                             className="bg-white p-1 sm:p-1.5 rounded-[12%] shadow-[0_0_15px_rgba(199,162,124,0.3)] shrink-0 self-center cursor-zoom-in hover:scale-105 transition-transform"
+                             className="bg-white p-2 sm:p-2.5 rounded-[12%] shadow-[0_0_15px_rgba(199,162,124,0.3)] shrink-0 self-center cursor-zoom-in hover:scale-105 transition-transform relative"
                              onClick={(e) => {
                                e.stopPropagation();
                                setShowQRModal(true);
                              }}
                            >
+                              {/* Overlay for better tap target on mobile */}
+                              <div className="absolute inset-[-10px] z-10" />
                               <QRCodeCanvas 
                                  value={user.whatsapp ? `ONOA-CARD-${user.whatsapp}` : "ONOA-CARD-MOCK"} 
-                                 size={80}
+                                 size={75}
                                  bgColor="#ffffff"
                                  fgColor="#000000"
-                                 level="H"
+                                 level="Q"
                                  includeMargin={false}
                                />
                            </div>
@@ -945,7 +947,7 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
                       <MessageCircle className="w-4 h-4 text-[#25D366]" />
                     </div>
                     <div>
-                      <p className="text-[9px] uppercase tracking-widest text-white/40 font-bold">Contact WhatsApp (ID Unique - Inmodifiable)</p>
+                      <p className="text-[9px] uppercase tracking-widest text-white/40 font-bold">Contact WhatsApp</p>
                       <p className="text-sm font-black text-white mt-0.5 opacity-50">{user.whatsapp || "Non configuré"}</p>
                     </div>
                   </div>
@@ -1049,20 +1051,8 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
                 </div>
                 {isEditingGoals ? (
                   <motion.div>
-                    <Reorder.Group axis="y" values={goalOrder} onReorder={(newOrder) => {
-                       const orderArr = newOrder as ('primary' | 'secondary' | 'tertiary')[];
-                       const newPrimary = editedGoals[orderArr[0]];
-                       const newSecondary = editedGoals[orderArr[1]];
-                       const newTertiary = editedGoals[orderArr[2]];
-                       
-                       setEditedGoals({
-                          primary: newPrimary,
-                          secondary: newSecondary,
-                          tertiary: newTertiary
-                       });
-                       setGoalOrder(['primary', 'secondary', 'tertiary']);
-                    }} className="space-y-3">
-                      {goalOrder.map((key) => {
+                    <div className="space-y-3">
+                      {['primary', 'secondary', 'tertiary'].map((key) => {
                         const item = [
                           { key: 'primary', value: editedGoals.primary, label: 'Priorité Principale', badge: 'A +', bg: 'bg-brand-gold/10 border-brand-gold/30', textClass: 'text-brand-gold' },
                           { key: 'secondary', value: editedGoals.secondary, label: 'Priorité Secondaire', badge: 'B', bg: 'bg-white/5 border-white/5', textClass: 'text-white/40' },
@@ -1084,9 +1074,9 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
                         const filteredOptions = allOptions.filter(opt => !occupiedValues.includes(opt.value));
 
                         return (
-                          <Reorder.Item key={item.key} value={item.key} className={`flex justify-between items-center p-3 rounded-lg border cursor-grab active:cursor-grabbing ${item.bg}`}>
+                          <div key={item.key} className={`flex justify-between items-center p-3 rounded-lg border ${item.bg}`}>
                             <div className="flex-1 mr-4 text-left">
-                              <span className={`text-[7px] uppercase tracking-[0.2em] font-black ${item.textClass}`}>{item.label} (Faire glisser pour réordonner)</span>
+                              <span className={`text-[7px] uppercase tracking-[0.2em] font-black ${item.textClass}`}>{item.label}</span>
                               <select 
                                 className="bg-transparent font-bold flex-1 text-xs text-white w-full mt-1 focus:outline-none capitalize cursor-pointer font-sans"
                                 value={item.value}
@@ -1103,12 +1093,11 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
                                <Badge variant={item.key === 'primary' ? "default" : "outline"} className={item.key === 'primary' ? "bg-brand-gold text-black uppercase font-black text-[8px] tracking-widest shrink-0 font-sans" : "border-white/10 text-white/60 text-[8px] uppercase tracking-widest font-bold shrink-0 font-sans"}>
                                  {item.badge}
                                </Badge>
-                               <GripVertical className="text-white/30 w-4 h-4 cursor-grab" />
                             </div>
-                          </Reorder.Item>
+                          </div>
                         );
                       })}
-                    </Reorder.Group>
+                    </div>
                   </motion.div>
                 ) : (
                     <div className="space-y-3">
@@ -1117,7 +1106,12 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
                           <span className="text-[7px] uppercase tracking-[0.2em] text-brand-gold font-black">Priorité Principale</span>
                           <p className="text-xs font-bold text-white capitalize mt-0.5">{user.goals.primary}</p>
                         </div>
-                        <Badge className="bg-brand-gold text-black uppercase font-black text-[8px] tracking-widest shrink-0">A +</Badge>
+                        <div className="flex items-center gap-2">
+                           <Button variant="ghost" size="sm" onClick={() => setSelectedGoalGallery(user.goals.primary)} className="h-6 w-6 p-0 rounded-full bg-brand-gold/10 hover:bg-brand-gold hover:text-black text-brand-gold border border-brand-gold/30">
+                             <Camera className="w-3 h-3" />
+                           </Button>
+                           <Badge className="bg-brand-gold text-black uppercase font-black text-[8px] tracking-widest shrink-0">A +</Badge>
+                        </div>
                       </div>
                       
                       <div className="flex justify-between items-center p-3 rounded-lg bg-white/5 border border-white/5">
@@ -1125,7 +1119,12 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
                           <span className="text-[7px] uppercase tracking-[0.2em] text-white/40 font-bold">Priorité Secondaire</span>
                           <p className="text-xs font-bold text-white opacity-90 capitalize mt-0.5">{user.goals.secondary}</p>
                         </div>
-                        <Badge variant="outline" className="border-white/10 text-white/60 text-[8px] uppercase tracking-widest font-bold shrink-0">B</Badge>
+                        <div className="flex items-center gap-2">
+                           <Button variant="ghost" size="sm" onClick={() => setSelectedGoalGallery(user.goals.secondary)} className="h-6 w-6 p-0 rounded-full bg-white/5 hover:bg-brand-gold hover:text-black text-white/40 border border-white/10">
+                             <Camera className="w-3 h-3" />
+                           </Button>
+                           <Badge variant="outline" className="border-white/10 text-white/60 text-[8px] uppercase tracking-widest font-bold shrink-0">B</Badge>
+                        </div>
                       </div>
 
                       <div className="flex justify-between items-center p-3 rounded-lg bg-white/5 border border-white/5">
@@ -1133,7 +1132,12 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
                           <span className="text-[7px] uppercase tracking-[0.2em] text-white/40 font-bold">Priorité Tertiaire</span>
                           <p className="text-xs font-bold text-white opacity-85 capitalize mt-0.5">{user.goals.tertiary}</p>
                         </div>
-                        <Badge variant="outline" className="border-white/10 text-white/60 text-[8px] uppercase tracking-widest font-bold shrink-0">C</Badge>
+                        <div className="flex items-center gap-2">
+                           <Button variant="ghost" size="sm" onClick={() => setSelectedGoalGallery(user.goals.tertiary)} className="h-6 w-6 p-0 rounded-full bg-white/5 hover:bg-brand-gold hover:text-black text-white/40 border border-white/10">
+                             <Camera className="w-3 h-3" />
+                           </Button>
+                           <Badge variant="outline" className="border-white/10 text-white/60 text-[8px] uppercase tracking-widest font-bold shrink-0">C</Badge>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -1213,12 +1217,10 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
 
       {/* Client QR Code Modal */}
       <Dialog open={showQRModal} onOpenChange={setShowQRModal}>
-        <DialogContent className="w-[90vw] h-[90vw] max-w-[500px] max-h-[500px] p-0 bg-white border-0 rounded-[28px] overflow-hidden z-[500] shadow-[0_0_100px_rgba(255,255,255,0.2)] flex items-center justify-center">
+        <DialogContent showCloseButton={false} className="w-[90vw] h-[90vw] max-w-[500px] max-h-[500px] p-0 bg-white border-0 rounded-[28px] overflow-hidden z-[500] shadow-[0_0_100px_rgba(255,255,255,0.2)] flex items-center justify-center">
           <div className="absolute top-4 right-4 z-[110]">
             <Button variant="secondary" size="icon" onClick={() => setShowQRModal(false)} className="rounded-full bg-black/5 text-black border border-black/10 hover:bg-black/10 w-10 h-10 active:scale-90 transition-all">
-              <svg width="15" height="15" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path d="M11.7816 3.21838C11.4887 2.92548 11.0138 2.92548 10.7209 3.21838L7.5 6.43928L4.27912 3.21838C3.98623 2.92548 3.51135 2.92548 3.21846 3.21838C2.92557 3.51127 2.92557 3.98615 3.21846 4.27904L6.43934 7.49994L3.21846 10.7208C2.92557 11.0137 2.92557 11.4886 3.21846 11.7815C3.51135 12.0744 3.98623 12.0744 4.27912 11.7815L7.5 8.5606L10.7209 11.7815C11.0138 12.0744 11.4887 12.0744 11.7816 11.7815C12.0744 11.4886 12.0744 11.0137 11.7816 10.7208L8.56066 7.49994L11.7816 4.27904C12.0744 3.98615 12.0744 3.51127 11.7816 3.21838Z" fill="currentColor" fillRule="evenodd" clipRule="evenodd" />
-              </svg>
+               <X className="w-5 h-5 text-black" />
             </Button>
           </div>
 
@@ -1490,7 +1492,7 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
 
       {/* Image Viewer Modal */}
       <Dialog open={!!showImageModal} onOpenChange={(open) => !open && setShowImageModal(null)}>
-        <DialogContent className="max-w-[95vw] sm:max-w-4xl p-0 bg-transparent border-0 overflow-hidden z-[500] flex items-center justify-center">
+        <DialogContent showCloseButton={false} className="max-w-[95vw] sm:max-w-4xl p-0 bg-transparent border-0 overflow-hidden z-[500] flex items-center justify-center">
           <div className="absolute top-2 right-2 sm:top-4 sm:right-4 z-50">
             <Button variant="secondary" size="icon" onClick={() => setShowImageModal(null)} className="rounded-full bg-black/50 text-white hover:bg-black/80 hover:text-brand-gold w-10 h-10 transition-all border border-white/20 hover:border-brand-gold">
                <X className="w-5 h-5" />
@@ -1504,7 +1506,7 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
 
       {/* Coach Presentation Modal */}
       <Dialog open={!!selectedCoachId} onOpenChange={(open) => !open && setSelectedCoachId(null)}>
-        <DialogContent className="max-w-[95vw] h-[90vh] md:h-[80vh] md:max-w-5xl p-0 bg-[#0A0A0A] border border-white/10 overflow-hidden z-[500] flex flex-col rounded-3xl">
+        <DialogContent showCloseButton={false} className="max-w-[95vw] h-[90vh] md:h-[80vh] md:max-w-5xl p-0 bg-[#0A0A0A] border border-white/10 overflow-hidden z-[500] flex flex-col rounded-3xl">
           <div className="absolute top-4 right-4 z-[510]">
             <Button variant="secondary" size="icon" onClick={() => setSelectedCoachId(null)} className="rounded-full bg-black/50 text-white hover:bg-black/80 hover:text-brand-gold w-10 h-10 transition-all border border-white/20 backdrop-blur-md">
                <X className="w-5 h-5" />

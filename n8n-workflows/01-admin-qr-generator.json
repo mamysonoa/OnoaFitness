@@ -1,0 +1,95 @@
+{
+  "name": "01 - ONOA Admin QR Generator",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "generate-qr",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1.1,
+      "position": [
+        250,
+        300
+      ],
+      "webhookId": "generate-qr-onoa",
+      "notes": "Re\u00e7oit les donn\u00e9es",
+      "notesInFlow": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://onoa-whatsapp-api.onrender.com/instance/create",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "OnoaSecureKey2026!"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "instanceName",
+              "value": "OnoaBot"
+            },
+            {
+              "name": "qrcode",
+              "value": "true"
+            },
+            {
+              "name": "webhook",
+              "value": "https://n8n-5s3f.onrender.com/webhook/master-router"
+            },
+            {
+              "name": "webhook_by_events",
+              "value": "false"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Fetch QR & Set Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        450,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## \ud83d\udcdd R\u00f4le de ce Workflow\n\nG\u00e9n\u00e8re le QR Code pour connecter l'instance WhatsApp de l'entreprise via Evolution API.",
+        "height": 200,
+        "width": 350,
+        "color": 6
+      },
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Fetch QR & Set Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}

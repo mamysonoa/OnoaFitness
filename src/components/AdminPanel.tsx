@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { Image as ImageIcon, Link as LinkIcon, CalendarDays, FileText, Video as VideoIcon, Trash2, Plus, ChevronUp, ChevronDown } from 'lucide-react';
+import { Image as ImageIcon, Link as LinkIcon, CalendarDays, FileText, Video as VideoIcon, Trash2, Plus, ChevronUp, ChevronDown, QrCode, Smartphone, CheckCircle2, RefreshCw } from 'lucide-react';
 
 interface AdminPanelProps {
   config: AppConfig;
@@ -27,6 +27,40 @@ export function AdminPanel({ config, onUpdate }: AdminPanelProps) {
   const [newDuration, setNewDuration] = useState("0:30");
   const [newUrl, setNewUrl] = useState("");
   const [showExpertMode, setShowExpertMode] = useState(false);
+
+  // WhatsApp QR Code Generation State
+  const [isGeneratingQR, setIsGeneratingQR] = useState(false);
+  const [qrCodeBase64, setQrCodeBase64] = useState<string | null>(null);
+  const [qrError, setQrError] = useState<string | null>(null);
+
+  const handleGenerateQR = async () => {
+    setIsGeneratingQR(true);
+    setQrError(null);
+    setQrCodeBase64(null);
+    
+    try {
+      // Appel au Webhook n8n sécurisé pour ne pas exposer la clé d'API au navigateur
+      const response = await fetch('https://n8n-5s3f.onrender.com/webhook/generate-qr', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      
+      if (!response.ok) {
+        throw new Error('Erreur lors de la génération. Vérifiez que le webhook n8n est actif.');
+      }
+      
+      const data = await response.json();
+      if (data.qrcode && data.qrcode.base64) {
+        setQrCodeBase64(data.qrcode.base64);
+      } else {
+        throw new Error('QR Code introuvable dans la réponse.');
+      }
+    } catch (err: any) {
+      setQrError(err.message || 'Impossible de générer le QR Code.');
+    } finally {
+      setIsGeneratingQR(false);
+    }
+  };
 
   const handleAddItem = () => {
     if (!newTitle.trim() || !newUrl.trim()) {
@@ -460,6 +494,68 @@ export function AdminPanel({ config, onUpdate }: AdminPanelProps) {
                 <p className="text-[10px] text-white/40">Modifiez le tableau JSON directement pour des sauvegardes ou restaurations massives.</p>
               </div>
             )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* WhatsApp Configuration Card */}
+      <Card className="bg-brand-dark-gray border-brand-border rounded-[24px]">
+        <CardHeader className="border-b border-white/5">
+          <CardTitle className="text-brand-gold flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Smartphone className="w-5 h-5" />
+              <span>Connexion WhatsApp (Bot)</span>
+            </div>
+            <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] uppercase tracking-widest font-bold px-2 py-1 rounded">
+              Evolution API
+            </span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-6 pt-6">
+          <div className="flex flex-col md:flex-row gap-6">
+            <div className="flex-1 space-y-4">
+              <h4 className="text-sm font-black text-white uppercase tracking-tight">Appairage de l'assistante</h4>
+              <p className="text-[10px] text-white/50 leading-relaxed text-justify">
+                Générez le QR Code ci-dessous pour connecter le numéro WhatsApp de l'assistante au serveur cloud. L'assistante doit simplement scanner ce QR code depuis son application WhatsApp (Appareils connectés). 
+                <strong>Aucune installation sur son ordinateur n'est requise.</strong>
+              </p>
+              
+              <Button 
+                onClick={handleGenerateQR}
+                disabled={isGeneratingQR}
+                className="w-full h-12 bg-[#25D366] hover:bg-[#1DA851] text-white font-black uppercase text-[10px] tracking-widest rounded-xl transition-all shadow-lg flex items-center justify-center gap-2"
+              >
+                {isGeneratingQR ? (
+                  <><RefreshCw className="w-4 h-4 animate-spin" /> GÉNÉRATION EN COURS...</>
+                ) : (
+                  <><QrCode className="w-4 h-4" /> GÉNÉRER LE QR CODE</>
+                )}
+              </Button>
+
+              {qrError && (
+                <div className="p-3 bg-red-950/30 border border-red-500/20 rounded-xl text-red-400 text-[10px] font-bold text-center">
+                  {qrError}
+                </div>
+              )}
+            </div>
+
+            <div className="w-full md:w-[250px] bg-black/50 border border-white/5 rounded-2xl p-4 flex flex-col items-center justify-center min-h-[250px] relative overflow-hidden">
+              {qrCodeBase64 ? (
+                <div className="space-y-3 text-center">
+                  <div className="bg-white p-2 rounded-xl">
+                    <img src={qrCodeBase64} alt="WhatsApp QR Code" className="w-48 h-48" />
+                  </div>
+                  <div className="flex items-center justify-center gap-1.5 text-emerald-400 text-[9px] font-bold uppercase tracking-widest">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Prêt à scanner
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center opacity-30 space-y-2">
+                  <QrCode className="w-12 h-12 text-white mx-auto" />
+                  <p className="text-[9px] uppercase tracking-widest font-bold">Afficheur Vidé</p>
+                </div>
+              )}
+            </div>
           </div>
         </CardContent>
       </Card>
