@@ -70,6 +70,7 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
   const [loginStep, setLoginStep] = useState<'input' | 'verifying'>('input');
   const [loginPhone, setLoginPhone] = useState('');
   const [loginCode, setLoginCode] = useState('');
+  const [isDemoMode, setIsDemoMode] = useState(false);
 
   useEffect(() => {
     if (showFullMap) {
@@ -1371,14 +1372,14 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
       </Dialog>
 
       {/* Profil Selection Modal (Luxury Login Suite) */}
-      <Dialog open={showLoginSelection} onOpenChange={setShowLoginSelection}>
+      <Dialog open={showLoginSelection} onOpenChange={(open) => { setShowLoginSelection(open); if(!open) setIsDemoMode(false); }}>
         <DialogContent 
           showCloseButton={false} 
           className="w-full max-w-lg p-6 sm:p-8 bg-black/95 backdrop-blur-2xl border border-white/10 rounded-[28px] text-white overflow-hidden z-[500] shadow-[0_0_80px_rgba(199,162,124,0.15)] sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 font-sans"
         >
           <DialogTitle className="sr-only">Sélectionner un profil d'accès</DialogTitle>
           <div className="absolute top-4 right-4 z-[110]" onClick={(e) => e.stopPropagation()}>
-            <Button variant="secondary" size="icon" onClick={() => setShowLoginSelection(false)} className="rounded-full bg-white/10 text-brand-gold border border-white/10 hover:bg-white/20 w-8 h-8 active:scale-90 transition-all flex items-center justify-center">
+            <Button variant="secondary" size="icon" onClick={() => { setShowLoginSelection(false); setIsDemoMode(false); }} className="rounded-full bg-white/10 text-brand-gold border border-white/10 hover:bg-white/20 w-8 h-8 active:scale-90 transition-all flex items-center justify-center">
               <X className="w-4 h-4"/>
             </Button>
           </div>
@@ -1388,14 +1389,94 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
               <div className="w-12 h-12 rounded-full bg-brand-gold/10 border border-brand-gold/20 flex items-center justify-center">
                 <User className="w-5 h-5 text-brand-gold" />
               </div>
-              <h2 className="text-xl font-extrabold uppercase tracking-widest text-white">CONNEXION ÉLITE</h2>
+              <h2 className="text-xl font-extrabold uppercase tracking-widest text-white">
+                {isDemoMode ? "MODE DÉMO" : "CONNEXION ÉLITE"}
+              </h2>
               <p className="text-white/50 text-[10px] sm:text-xs uppercase tracking-[0.2em]">
-                {loginStep === 'input' ? 'Entrez votre numéro WhatsApp' : 'Validation en cours'}
+                {isDemoMode 
+                  ? "Sélectionnez un profil pour vous connecter" 
+                  : (loginStep === 'input' ? 'Entrez votre numéro WhatsApp' : 'Validation en cours')
+                }
               </p>
             </div>
 
             <div className="space-y-4">
-              {loginStep === 'input' ? (
+              {isDemoMode ? (
+                <div className="space-y-3 max-h-[50vh] overflow-y-auto pr-2 pb-4 scrollbar-thin scrollbar-thumb-white/10">
+                  {[
+                    {
+                      role: 'client' as const,
+                      name: 'Client (Membre Élite)',
+                      desc: 'Espace Membre, objectifs, plannings',
+                      badge: 'Client',
+                      color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                    },
+                    {
+                      role: 'admin' as const,
+                      name: 'Directeur ONOA (Admin)',
+                      desc: 'Accès complet, configuration, coaches',
+                      badge: 'Admin',
+                      color: 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                    },
+                    {
+                      role: 'manager' as const,
+                      name: 'Gestionnaire ONOA',
+                      desc: 'Rapports, activités et abonnements',
+                      badge: 'Manager',
+                      color: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
+                    },
+                    {
+                      role: 'support' as const,
+                      name: 'Support & Assistance ONOA',
+                      desc: 'Gestion des messages et du support',
+                      badge: 'Assistant',
+                      color: 'bg-blue-500/10 text-blue-400 border-blue-500/20'
+                    },
+                    {
+                      role: 'dev' as const,
+                      name: 'Développeur Système',
+                      desc: 'Débogage et journal technique',
+                      badge: 'Dev',
+                      color: 'bg-amber-500/10 text-amber-400 border-amber-500/20'
+                    }
+                  ].map((mock) => (
+                    <button 
+                      key={mock.role}
+                      onClick={() => {
+                        if (onQuickLogin) {
+                          onQuickLogin({
+                            fullName: mock.name,
+                            whatsapp: '0172501137',
+                            email: `${mock.role}@onoa.fitness`,
+                            gender: 'homme',
+                            age: '30/Jan/1995',
+                            goals: {
+                              primary: 'musculation',
+                              secondary: 'cardio',
+                              tertiary: 'récupération' as any
+                            },
+                            role: mock.role
+                          });
+                          setShowLoginSelection(false);
+                          setIsDemoMode(false);
+                        }
+                      }}
+                      className="w-full p-3.5 rounded-xl bg-brand-dark-gray/30 border border-brand-border hover:border-brand-gold hover:bg-brand-dark-gray/60 transition-all flex items-center justify-between text-left group"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-xs text-white group-hover:text-brand-gold transition-colors">{mock.name}</span>
+                          <span className={`text-[8px] px-1.5 py-0.5 rounded uppercase font-black tracking-widest border ${mock.color}`}>
+                            {mock.badge}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-white/50">{mock.desc}</p>
+                      </div>
+                      <ChevronRight className="w-4 h-4 text-brand-gold opacity-40 group-hover:translate-x-1 group-hover:opacity-100 transition-all shrink-0" />
+                    </button>
+                  ))}
+                </div>
+              ) : loginStep === 'input' ? (
                 <div className="space-y-4">
                   <input
                     type="tel"
@@ -1446,11 +1527,24 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
               onClick={() => {
                 setShowLoginSelection(false);
                 setLoginStep('input');
+                setIsDemoMode(false);
               }}
               className="w-full h-12 bg-white/5 hover:bg-white/10 text-white font-black uppercase tracking-widest text-[10px] rounded-xl transition-all"
             >
               Annuler
             </Button>
+
+            {/* Demo mode toggle for developers/testers */}
+            {(window.location.hostname === 'localhost' || 
+              window.location.hostname.includes('vercel') || 
+              window.location.hostname.includes('127.0.0.1')) && (
+              <button 
+                onClick={() => setIsDemoMode(!isDemoMode)}
+                className="w-full text-center text-[9px] text-brand-gold/60 hover:text-brand-gold uppercase tracking-[0.2em] font-black py-2 mt-2"
+              >
+                {isDemoMode ? "← Retour à la connexion WhatsApp" : "🛠️ Activer le Mode Démo (Développement)"}
+              </button>
+            )}
           </div>
         </DialogContent>
       </Dialog>
