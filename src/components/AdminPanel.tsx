@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { AppConfig, MediaItem } from '@/types';
+import { QRCodeCanvas } from 'qrcode.react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -32,6 +33,7 @@ export function AdminPanel({ config, onUpdate }: AdminPanelProps) {
   const [isGeneratingQR, setIsGeneratingQR] = useState(false);
   const [isDisconnecting, setIsDisconnecting] = useState(false);
   const [qrCodeBase64, setQrCodeBase64] = useState<string | null>(null);
+  const [qrCodeRaw, setQrCodeRaw] = useState<string | null>(null);
   const [pairingCode, setPairingCode] = useState<string | null>(null);
   const [qrError, setQrError] = useState<string | null>(null);
   const [connectionState, setConnectionState] = useState<'close' | 'connecting' | 'open' | 'loading'>('loading');
@@ -48,17 +50,25 @@ export function AdminPanel({ config, onUpdate }: AdminPanelProps) {
       if (data.connected && data.state === 'open') {
         setConnectionState('open');
         setQrCodeBase64(null);
+        setQrCodeRaw(null);
         setPairingCode(null);
-      } else if (data.base64 || data.qr) {
+      } else if (data.base64 || data.qr || data.code) {
         setConnectionState('connecting');
-        setQrCodeBase64(data.base64 || data.qr);
-        setPairingCode(data.pairingCode || data.code || null);
+        setQrCodeBase64(data.base64 || data.qr || null);
+        setQrCodeRaw(data.code || null);
+        setPairingCode(data.pairingCode || null);
       } else if (data.count === 0) {
         setConnectionState('connecting');
         setQrCodeBase64(null);
+        setQrCodeRaw(null);
         setPairingCode(null);
       } else {
-        if (!isPoll) setConnectionState('close');
+        if (!isPoll) {
+          setConnectionState('close');
+          setQrCodeRaw(null);
+          setQrCodeBase64(null);
+          setPairingCode(null);
+        }
       }
     } catch (err) {
       if (!isPoll) {
@@ -90,6 +100,7 @@ export function AdminPanel({ config, onUpdate }: AdminPanelProps) {
     setIsGeneratingQR(true);
     setQrError(null);
     setQrCodeBase64(null);
+    setQrCodeRaw(null);
     setPairingCode(null);
     setConnectionState('connecting');
     
@@ -106,9 +117,10 @@ export function AdminPanel({ config, onUpdate }: AdminPanelProps) {
       const data = await response.json();
       if (data.connected && data.state === 'open') {
         setConnectionState('open');
-      } else if (data.base64 || data.qr) {
-        setQrCodeBase64(data.base64 || data.qr);
-        setPairingCode(data.pairingCode || data.code || null);
+      } else if (data.base64 || data.qr || data.code) {
+        setQrCodeBase64(data.base64 || data.qr || null);
+        setQrCodeRaw(data.code || null);
+        setPairingCode(data.pairingCode || null);
         setConnectionState('connecting');
       } else if (data.count === 0) {
         setConnectionState('connecting');
@@ -140,6 +152,7 @@ export function AdminPanel({ config, onUpdate }: AdminPanelProps) {
       if (data.disconnected) {
         setConnectionState('close');
         setQrCodeBase64(null);
+        setQrCodeRaw(null);
         setPairingCode(null);
       } else {
         throw new Error('Réponse inattendue du serveur.');
@@ -724,7 +737,26 @@ export function AdminPanel({ config, onUpdate }: AdminPanelProps) {
                   <p className="text-[9px] text-white/30">OnoaBot est actif</p>
                 </div>
               ) : connectionState === 'connecting' ? (
-                qrCodeBase64 ? (
+                qrCodeRaw ? (
+                  <div className="space-y-3 text-center animate-in fade-in zoom-in duration-300">
+                    <div className="bg-white p-2.5 rounded-xl shadow-2xl flex items-center justify-center">
+                      <QRCodeCanvas 
+                        value={qrCodeRaw}
+                        size={176}
+                        level="L"
+                        includeMargin={false}
+                      />
+                    </div>
+                    {pairingCode && (
+                      <p className="text-[9px] text-white/50 font-mono">
+                        Code d'association : <span className="font-bold text-white bg-white/10 px-1.5 py-0.5 rounded">{pairingCode}</span>
+                      </p>
+                    )}
+                    <div className="flex items-center justify-center gap-1.5 text-amber-400 text-[9px] font-bold uppercase tracking-widest animate-pulse">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" /> Prêt à scanner
+                    </div>
+                  </div>
+                ) : qrCodeBase64 ? (
                   <div className="space-y-3 text-center animate-in fade-in zoom-in duration-300">
                     <div className="bg-white p-2.5 rounded-xl shadow-2xl">
                       <img src={qrCodeBase64} alt="WhatsApp QR Code" className="w-44 h-44" />
