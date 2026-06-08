@@ -1,0 +1,104 @@
+{
+  "name": "07 - ONOA CXGenie Ticket Sync",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cxgenie-ticket-sync",
+        "options": {}
+      },
+      "name": "Webhook CxGenie Ticket",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1.1,
+      "position": [
+        250,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ihzvgrjqyyufrjtsiprb.supabase.co/rest/v1/cxgenie_tickets",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImloenZncmpxeXl1ZnJqdHNpcHJiIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTcwOTEwMCwiZXhwIjoyMDk1Mjg1MTAwfQ.xVlX1xGxvRNi5sYuVK6HZjfzN7_wSdx4G6zdltRN6yQ"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImloenZncmpxeXl1ZnJqdHNpcHJiIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTcwOTEwMCwiZXhwIjoyMDk1Mjg1MTAwfQ.xVlX1xGxvRNi5sYuVK6HZjfzN7_wSdx4G6zdltRN6yQ"
+            },
+            {
+              "name": "Prefer",
+              "value": "resolution=merge-duplicates"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "cxgenie_ticket_id",
+              "value": "={{ $json.body.id }}"
+            },
+            {
+              "name": "customer_whatsapp",
+              "value": "={{ $json.body.customer_phone_number }}"
+            },
+            {
+              "name": "status",
+              "value": "={{ $json.body.status }}"
+            },
+            {
+              "name": "priority",
+              "value": "={{ $json.body.priority }}"
+            },
+            {
+              "name": "content",
+              "value": "={{ $json.body.content }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Upsert Supabase Ticket",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        450,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## \ud83d\udcdd R\u00f4le\n\nRe\u00e7oit les Webhooks de CxGenie lorsqu'un ticket de support est cr\u00e9\u00e9 ou mis \u00e0 jour, et le synchronise dans la table cxgenie_tickets de Supabase.",
+        "height": 200,
+        "width": 350,
+        "color": 6
+      },
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook CxGenie Ticket": {
+      "main": [
+        [
+          {
+            "node": "Upsert Supabase Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}

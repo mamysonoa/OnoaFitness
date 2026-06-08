@@ -1,6 +1,5 @@
 {
-  "name": "06 - ONOA Keep-Alive Ping",
-  "active": true,
+  "name": "08 - ONOA Keep-Alive Ping",
   "nodes": [
     {
       "parameters": {

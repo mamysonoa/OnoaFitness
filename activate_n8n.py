@@ -16,13 +16,17 @@ try:
         
     for wf in workflows:
         wf_id = wf.get("id")
+        wf_name = wf.get("name")
+        
+        # Make it active
         req_act = urllib.request.Request(f"{URL}/{wf_id}/activate", method="POST")
         req_act.add_header("X-N8N-API-KEY", API_KEY)
-        req_act.add_header("Content-Length", "0")
+        req_act.add_header("Content-Type", "application/json")
         try:
-            urllib.request.urlopen(req_act, context=ctx)
-            print(f"✅ Activated workflow {wf_id}")
+            urllib.request.urlopen(req_act, data=b"{}", context=ctx)
+            print(f"✅ Activated workflow {wf_name} (ID: {wf_id})")
         except Exception as e:
-            print(f"❌ Failed to activate {wf_id}: {e}")
+            print(f"❌ Failed to activate {wf_name}: {e}")
+            
 except Exception as e:
-    print(f"Error: {e}")
+    print(f"Error fetching workflows: {e}")

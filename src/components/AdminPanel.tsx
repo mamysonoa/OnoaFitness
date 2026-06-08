@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { AppConfig, MediaItem } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { Image as ImageIcon, Link as LinkIcon, CalendarDays, FileText, Video as VideoIcon, Trash2, Plus, ChevronUp, ChevronDown, QrCode, Smartphone, CheckCircle2, RefreshCw } from 'lucide-react';
+import { Image as ImageIcon, Link as LinkIcon, CalendarDays, FileText, Video as VideoIcon, Trash2, Plus, ChevronUp, ChevronDown, QrCode, Smartphone, CheckCircle2, RefreshCw, LogOut, ExternalLink, ShieldCheck, Loader2 } from 'lucide-react';
 
 interface AdminPanelProps {
   config: AppConfig;
@@ -28,18 +28,72 @@ export function AdminPanel({ config, onUpdate }: AdminPanelProps) {
   const [newUrl, setNewUrl] = useState("");
   const [showExpertMode, setShowExpertMode] = useState(false);
 
-  // WhatsApp QR Code Generation State
+  // WhatsApp Pairing & Connection States
   const [isGeneratingQR, setIsGeneratingQR] = useState(false);
+  const [isDisconnecting, setIsDisconnecting] = useState(false);
   const [qrCodeBase64, setQrCodeBase64] = useState<string | null>(null);
+  const [pairingCode, setPairingCode] = useState<string | null>(null);
   const [qrError, setQrError] = useState<string | null>(null);
+  const [connectionState, setConnectionState] = useState<'close' | 'connecting' | 'open' | 'loading'>('loading');
+
+  const checkStatus = async (isPoll = false) => {
+    try {
+      const response = await fetch('https://n8n-5s3f.onrender.com/webhook/generate-qr', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+      if (!response.ok) throw new Error('Network error');
+      const data = await response.json();
+      
+      if (data.connected && data.state === 'open') {
+        setConnectionState('open');
+        setQrCodeBase64(null);
+        setPairingCode(null);
+      } else if (data.base64 || data.qr) {
+        setConnectionState('connecting');
+        setQrCodeBase64(data.base64 || data.qr);
+        setPairingCode(data.pairingCode || data.code || null);
+      } else if (data.count === 0) {
+        setConnectionState('connecting');
+        setQrCodeBase64(null);
+        setPairingCode(null);
+      } else {
+        if (!isPoll) setConnectionState('close');
+      }
+    } catch (err) {
+      if (!isPoll) {
+        setConnectionState('close');
+        setQrError('Erreur de connexion au serveur n8n.');
+      }
+    }
+  };
+
+  // Check state on load
+  useEffect(() => {
+    checkStatus();
+  }, []);
+
+  // Poll state while connecting/waiting for scan
+  useEffect(() => {
+    let interval: NodeJS.Timeout | null = null;
+    if (connectionState === 'connecting') {
+      interval = setInterval(() => {
+        checkStatus(true);
+      }, 5000);
+    }
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [connectionState]);
 
   const handleGenerateQR = async () => {
     setIsGeneratingQR(true);
     setQrError(null);
     setQrCodeBase64(null);
+    setPairingCode(null);
+    setConnectionState('connecting');
     
     try {
-      // Appel au Webhook n8n sécurisé pour ne pas exposer la clé d'API au navigateur
       const response = await fetch('https://n8n-5s3f.onrender.com/webhook/generate-qr', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' }
@@ -50,15 +104,50 @@ export function AdminPanel({ config, onUpdate }: AdminPanelProps) {
       }
       
       const data = await response.json();
-      if (data.qrcode && data.qrcode.base64) {
-        setQrCodeBase64(data.qrcode.base64);
+      if (data.connected && data.state === 'open') {
+        setConnectionState('open');
+      } else if (data.base64 || data.qr) {
+        setQrCodeBase64(data.base64 || data.qr);
+        setPairingCode(data.pairingCode || data.code || null);
+        setConnectionState('connecting');
+      } else if (data.count === 0) {
+        setConnectionState('connecting');
       } else {
-        throw new Error('QR Code introuvable dans la réponse.');
+        throw new Error('Aucun QR code retourné par le serveur.');
       }
     } catch (err: any) {
       setQrError(err.message || 'Impossible de générer le QR Code.');
+      setConnectionState('close');
     } finally {
       setIsGeneratingQR(false);
+    }
+  };
+
+  const handleDisconnect = async () => {
+    if (!confirm('Voulez-vous vraiment déconnecter et supprimer la session WhatsApp actuelle ?')) {
+      return;
+    }
+    setIsDisconnecting(true);
+    setQrError(null);
+    try {
+      const response = await fetch('https://n8n-5s3f.onrender.com/webhook/generate-qr', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'disconnect' })
+      });
+      if (!response.ok) throw new Error('Erreur de déconnexion.');
+      const data = await response.json();
+      if (data.disconnected) {
+        setConnectionState('close');
+        setQrCodeBase64(null);
+        setPairingCode(null);
+      } else {
+        throw new Error('Réponse inattendue du serveur.');
+      }
+    } catch (err: any) {
+      setQrError(err.message || 'Erreur lors de la déconnexion.');
+    } finally {
+      setIsDisconnecting(false);
     }
   };
 
@@ -506,31 +595,116 @@ export function AdminPanel({ config, onUpdate }: AdminPanelProps) {
               <Smartphone className="w-5 h-5" />
               <span>Connexion WhatsApp (Bot)</span>
             </div>
-            <span className="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] uppercase tracking-widest font-bold px-2 py-1 rounded">
-              Evolution API
-            </span>
+            
+            {/* Dynamic Status Badges */}
+            {connectionState === 'loading' && (
+              <span className="flex items-center gap-1 bg-white/5 text-white/50 border border-white/10 text-[10px] uppercase tracking-widest font-black px-3 py-1 rounded-full">
+                <Loader2 className="w-3 h-3 animate-spin" /> Vérification...
+              </span>
+            )}
+            {connectionState === 'open' && (
+              <span className="flex items-center gap-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] uppercase tracking-widest font-black px-3 py-1 rounded-full animate-pulse">
+                🟢 Connecté
+              </span>
+            )}
+            {connectionState === 'connecting' && (
+              <span className="flex items-center gap-1 bg-amber-500/10 text-amber-400 border border-amber-500/20 text-[10px] uppercase tracking-widest font-black px-3 py-1 rounded-full animate-pulse">
+                🟡 Attente de scan
+              </span>
+            )}
+            {connectionState === 'close' && (
+              <span className="flex items-center gap-1 bg-red-500/10 text-red-400 border border-red-500/20 text-[10px] uppercase tracking-widest font-black px-3 py-1 rounded-full">
+                🔴 Déconnecté
+              </span>
+            )}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-6 pt-6">
           <div className="flex flex-col md:flex-row gap-6">
             <div className="flex-1 space-y-4">
               <h4 className="text-sm font-black text-white uppercase tracking-tight">Appairage de l'assistante</h4>
-              <p className="text-[10px] text-white/50 leading-relaxed text-justify">
-                Générez le QR Code ci-dessous pour connecter le numéro WhatsApp de l'assistante au serveur cloud. L'assistante doit simplement scanner ce QR code depuis son application WhatsApp (Appareils connectés). 
-                <strong>Aucune installation sur son ordinateur n'est requise.</strong>
-              </p>
               
-              <Button 
-                onClick={handleGenerateQR}
-                disabled={isGeneratingQR}
-                className="w-full h-12 bg-[#25D366] hover:bg-[#1DA851] text-white font-black uppercase text-[10px] tracking-widest rounded-xl transition-all shadow-lg flex items-center justify-center gap-2"
-              >
-                {isGeneratingQR ? (
-                  <><RefreshCw className="w-4 h-4 animate-spin" /> GÉNÉRATION EN COURS...</>
-                ) : (
-                  <><QrCode className="w-4 h-4" /> GÉNÉRER LE QR CODE</>
-                )}
-              </Button>
+              {connectionState === 'loading' && (
+                <div className="flex flex-col items-center justify-center py-6 space-y-3 border border-white/5 rounded-2xl bg-black/20">
+                  <Loader2 className="w-8 h-8 text-brand-gold animate-spin" />
+                  <p className="text-[10px] text-white/50">Vérification de la connexion WhatsApp avec Render...</p>
+                </div>
+              )}
+
+              {connectionState === 'close' && (
+                <>
+                  <p className="text-[10px] text-white/50 leading-relaxed text-justify">
+                    Générez le QR Code ci-dessous pour connecter le numéro WhatsApp de l'assistante au serveur cloud. L'assistante doit simplement scanner ce QR code depuis son application WhatsApp (Appareils connectés). 
+                    <strong> Aucune installation sur son ordinateur n'est requise.</strong>
+                  </p>
+                  
+                  <Button 
+                    onClick={handleGenerateQR}
+                    disabled={isGeneratingQR}
+                    className="w-full h-12 bg-[#25D366] hover:bg-[#1DA851] text-white font-black uppercase text-[10px] tracking-widest rounded-xl transition-all shadow-lg flex items-center justify-center gap-2"
+                  >
+                    {isGeneratingQR ? (
+                      <><RefreshCw className="w-4 h-4 animate-spin" /> GÉNÉRATION EN COURS...</>
+                    ) : (
+                      <><QrCode className="w-4 h-4" /> GÉNÉRER LE QR CODE</>
+                    )}
+                  </Button>
+                </>
+              )}
+
+              {connectionState === 'connecting' && (
+                <div className="space-y-3">
+                  <p className="text-[10px] text-white/50 leading-relaxed text-justify">
+                    Veuillez scanner le QR Code affiché à droite avec l'application WhatsApp de votre téléphone (<strong>Appareils connectés &gt; Connecter un appareil</strong>).
+                  </p>
+                  <p className="text-[10px] text-brand-gold/80 font-bold bg-brand-gold/5 border border-brand-gold/10 p-2.5 rounded-xl flex items-center gap-2">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-brand-gold" />
+                    En attente du scan de votre téléphone (mise à jour automatique)...
+                  </p>
+                  <Button 
+                    onClick={handleDisconnect}
+                    disabled={isDisconnecting}
+                    variant="outline"
+                    className="w-full h-10 border-white/10 hover:border-red-500/30 text-white/60 hover:text-red-400 text-[10px] font-bold uppercase tracking-widest rounded-lg flex items-center justify-center gap-2 transition-all"
+                  >
+                    Annuler la tentative
+                  </Button>
+                </div>
+              )}
+
+              {connectionState === 'open' && (
+                <div className="space-y-4">
+                  <div className="p-4 bg-emerald-500/5 border border-emerald-500/10 rounded-2xl space-y-2">
+                    <div className="flex items-center gap-2 text-emerald-400 text-xs font-black uppercase tracking-tight">
+                      <ShieldCheck className="w-4 h-4" /> BOT CONNECTÉ ET ACTIF
+                    </div>
+                    <p className="text-[10px] text-white/60 leading-relaxed">
+                      L'authentification et les notifications automatiques vers les clients sont fonctionnelles. L'assistante peut désormais lire et répondre aux messages.
+                    </p>
+                  </div>
+                  
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <Button 
+                      onClick={() => window.open('https://web.whatsapp.com', '_blank')}
+                      className="flex-1 h-12 bg-emerald-600 hover:bg-emerald-500 text-white font-black uppercase text-[10px] tracking-widest rounded-xl transition-all shadow-lg flex items-center justify-center gap-2"
+                    >
+                      <ExternalLink className="w-4 h-4" /> OUVRIR WHATSAPP WEB
+                    </Button>
+                    <Button 
+                      onClick={handleDisconnect}
+                      disabled={isDisconnecting}
+                      className="h-12 bg-red-950/40 hover:bg-red-500 border border-red-500/20 hover:border-transparent text-red-400 hover:text-white font-black uppercase text-[10px] tracking-widest rounded-xl transition-all flex items-center justify-center gap-2 px-4"
+                    >
+                      {isDisconnecting ? (
+                        <RefreshCw className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <LogOut className="w-4 h-4" />
+                      )}
+                      DÉCONNECTER
+                    </Button>
+                  </div>
+                </div>
+              )}
 
               {qrError && (
                 <div className="p-3 bg-red-950/30 border border-red-500/20 rounded-xl text-red-400 text-[10px] font-bold text-center">
@@ -539,20 +713,41 @@ export function AdminPanel({ config, onUpdate }: AdminPanelProps) {
               )}
             </div>
 
+            {/* Right side display: QR Code / Connected Info */}
             <div className="w-full md:w-[250px] bg-black/50 border border-white/5 rounded-2xl p-4 flex flex-col items-center justify-center min-h-[250px] relative overflow-hidden">
-              {qrCodeBase64 ? (
-                <div className="space-y-3 text-center">
-                  <div className="bg-white p-2 rounded-xl">
-                    <img src={qrCodeBase64} alt="WhatsApp QR Code" className="w-48 h-48" />
+              {connectionState === 'open' ? (
+                <div className="text-center space-y-3 animate-in fade-in zoom-in duration-300">
+                  <div className="w-20 h-20 bg-emerald-500/10 border border-emerald-500/20 rounded-full flex items-center justify-center mx-auto text-emerald-400">
+                    <ShieldCheck className="w-10 h-10" />
                   </div>
-                  <div className="flex items-center justify-center gap-1.5 text-emerald-400 text-[9px] font-bold uppercase tracking-widest">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Prêt à scanner
-                  </div>
+                  <p className="text-[10px] text-white/50 uppercase tracking-widest font-black">Liaison Établie</p>
+                  <p className="text-[9px] text-white/30">OnoaBot est actif</p>
                 </div>
+              ) : connectionState === 'connecting' ? (
+                qrCodeBase64 ? (
+                  <div className="space-y-3 text-center animate-in fade-in zoom-in duration-300">
+                    <div className="bg-white p-2.5 rounded-xl shadow-2xl">
+                      <img src={qrCodeBase64} alt="WhatsApp QR Code" className="w-44 h-44" />
+                    </div>
+                    {pairingCode && (
+                      <p className="text-[9px] text-white/50 font-mono">
+                        Code d'association : <span className="font-bold text-white bg-white/10 px-1.5 py-0.5 rounded">{pairingCode}</span>
+                      </p>
+                    )}
+                    <div className="flex items-center justify-center gap-1.5 text-amber-400 text-[9px] font-bold uppercase tracking-widest animate-pulse">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" /> Prêt à scanner
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-center space-y-2">
+                    <Loader2 className="w-8 h-8 text-brand-gold animate-spin mx-auto" />
+                    <p className="text-[9px] text-white/40 uppercase tracking-widest font-bold">Initialisation du QR Code...</p>
+                  </div>
+                )
               ) : (
                 <div className="text-center opacity-30 space-y-2">
                   <QrCode className="w-12 h-12 text-white mx-auto" />
-                  <p className="text-[9px] uppercase tracking-widest font-bold">Afficheur Vidé</p>
+                  <p className="text-[9px] uppercase tracking-widest font-bold">Afficheur Vide</p>
                 </div>
               )}
             </div>

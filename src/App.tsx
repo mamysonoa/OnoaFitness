@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { supabase } from './utils/supabase/client';
 import { motion, AnimatePresence } from 'motion/react';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { OnboardingForm } from './components/OnboardingForm';
@@ -37,7 +38,27 @@ export default function App() {
     }
   };
 
-  const handleOnboardingComplete = (profile: UserProfile) => {
+  const handleOnboardingComplete = async (profile: UserProfile) => {
+    // Sauvegarder le profil dans Supabase en utilisant le flux inversé (upsert via whatsapp)
+    const { error } = await supabase
+      .from('profiles')
+      .upsert({
+        whatsapp: profile.whatsapp,
+        full_name: profile.fullName,
+        secondary_whatsapp: profile.secondaryWhatsapp,
+        email: profile.email,
+        gender: profile.gender,
+        age: profile.age,
+        role: profile.role || 'client',
+        goals: profile.goals,
+        other_goal: profile.otherGoal
+      }, { onConflict: 'whatsapp' });
+
+    if (error) {
+      console.error('Erreur lors de la sauvegarde du profil:', error);
+      toast.error('Erreur lors de la sauvegarde de votre profil.');
+    }
+
     setUser(profile);
     localStorage.setItem('onoa_user', JSON.stringify(profile));
     setView('dashboard');

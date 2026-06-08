@@ -21,7 +21,7 @@
     {
       "parameters": {
         "mode": "runOnceForEachItem",
-        "jsCode": "const body = $input.item.json.body;\n\n// Filtrer les \u00e9v\u00e9nements non-messages\nif (body.event !== \"messages.upsert\") {\n  return [];\n}\n\nconst msgData = body.data;\n// Ignorer les messages envoy\u00e9s par nous-m\u00eames\nif (msgData.key && msgData.key.fromMe) {\n  return [];\n}\n\nconst number = msgData.key.remoteJid.replace(\"@s.whatsapp.net\", \"\");\nconst text = msgData.message?.conversation || msgData.message?.extendedTextMessage?.text || \"\";\n\nreturn { json: { number, text } };"
+        "jsCode": "const body = $input.item.json.body || {};\n\n// Extraire les donnees format CxGenie\nlet number = body.customer?.phone_number || body.customer?.phone || body.phone || body.phone_number || \"\";\nlet text = body.message?.content || body.text || \"\";\n\n// Nettoyer le numero\nif (number.startsWith('+')) {\n  number = number.substring(1);\n}\n\nreturn { json: { number, text, originalBody: body } };"
       },
       "name": "Extract Message Data",
       "type": "n8n-nodes-base.code",

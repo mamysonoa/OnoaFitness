@@ -11,6 +11,8 @@ import { COACHES, DEFAULT_CONFIG } from '@/constants';
 import { AppConfig, UserProfile } from '@/types';
 import { QRCodeCanvas } from 'qrcode.react';
 import { toast } from 'sonner';
+import { supabase } from '@/utils/supabase/client';
+import { normalizeIvoryCoastPhone } from '@/utils/phone';
 
 const isFacebookUrl = (url: string) => {
   if (!url) return false;
@@ -65,6 +67,9 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
   
   // Custom login state
   const [showLoginSelection, setShowLoginSelection] = useState(false);
+  const [loginStep, setLoginStep] = useState<'input' | 'verifying'>('input');
+  const [loginPhone, setLoginPhone] = useState('');
+  const [loginCode, setLoginCode] = useState('');
 
   useEffect(() => {
     if (showFullMap) {
@@ -165,6 +170,82 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
     }
     setTouchStartX(null);
     setTouchStartY(null);
+  };
+
+  const handleStartLogin = async () => {
+    if (!loginPhone || loginPhone.length < 8) {
+      toast.error("Veuillez entrer un numéro valide");
+      return;
+    }
+    const code = 'ONOA-' + Math.random().toString(36).substring(2, 6).toUpperCase();
+    setLoginCode(code);
+    setLoginStep('verifying');
+
+    try {
+      const normalizedPhone = normalizeIvoryCoastPhone(loginPhone);
+      const { error } = await supabase
+        .from('whatsapp_verification_codes')
+        .insert([{
+          code,
+          whatsapp_number: normalizedPhone
+        }]);
+        
+      if (error) throw error;
+
+      // Listen for validation
+      const channel = supabase.channel(`login_code_${code}`)
+        .on('postgres_changes', {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'whatsapp_verification_codes',
+          filter: `code=eq.${code}`
+        }, async (payload: any) => {
+          if (payload.new.status === 'verified') {
+            supabase.removeChannel(channel);
+            toast.success("Authentification réussie !");
+            
+            // Fetch profile
+            const { data: profileData, error: profileError } = await supabase
+              .from('profiles')
+              .select('*')
+              .eq('whatsapp', normalizedPhone)
+              .single();
+              
+            if (profileError || !profileData) {
+              toast.error("Profil introuvable. Veuillez vous inscrire.");
+              setShowLoginSelection(false);
+              return;
+            }
+            
+            // Reconstruct UserProfile
+            const profile: UserProfile = {
+              fullName: profileData.full_name,
+              whatsapp: profileData.whatsapp,
+              secondaryWhatsapp: profileData.secondary_whatsapp,
+              email: profileData.email,
+              gender: profileData.gender as any,
+              age: profileData.age,
+              role: profileData.role as any,
+              goals: profileData.goals,
+              otherGoal: profileData.other_goal
+            };
+            
+            if (onQuickLogin) {
+              onQuickLogin(profile);
+            }
+            setShowLoginSelection(false);
+          }
+        })
+        .subscribe();
+
+      // Open WhatsApp
+      const whatsappUrl = `https://wa.me/2250172501137?text=${code}`;
+      window.open(whatsappUrl, '_blank');
+
+    } catch (err: any) {
+      toast.error("Erreur lors de la génération du code.");
+      setLoginStep('input');
+    }
   };
 
   // Download media files securely with fallback mechanisms
@@ -377,7 +458,7 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
                 {/* Connection Section */}
                 {!user && (
                   <div className="space-y-4">
-                    <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-gold opacity-60">Se Connecter Directement (Mock)</h3>
+                    <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-gold opacity-60">Déjà membre ?</h3>
                     <Button 
                       onClick={() => setShowLoginSelection(true)}
                       className="w-full py-6 bg-brand-dark-gray/30 hover:bg-brand-gold hover:text-black border border-brand-gold/50 text-brand-gold uppercase tracking-[0.2em] font-black text-[10px] sm:text-xs rounded-xl shadow-lg transition-all duration-300 glass"
@@ -1307,86 +1388,65 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
               <div className="w-12 h-12 rounded-full bg-brand-gold/10 border border-brand-gold/20 flex items-center justify-center">
                 <User className="w-5 h-5 text-brand-gold" />
               </div>
-              <h2 className="text-xl font-extrabold uppercase tracking-widest text-white">PROFIL DE CONNEXION</h2>
-              <p className="text-white/50 text-[10px] sm:text-xs uppercase tracking-[0.2em]">Sélectionnez un profil pour vous connecter</p>
+              <h2 className="text-xl font-extrabold uppercase tracking-widest text-white">CONNEXION ÉLITE</h2>
+              <p className="text-white/50 text-[10px] sm:text-xs uppercase tracking-[0.2em]">
+                {loginStep === 'input' ? 'Entrez votre numéro WhatsApp' : 'Validation en cours'}
+              </p>
             </div>
 
-            <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2 pb-4 scrollbar-thin scrollbar-thumb-white/10">
-              {[
-                {
-                  role: 'client' as const,
-                  name: 'Client (Membre Élite)',
-                  desc: 'Espace Membre, objectifs, plannings',
-                  badge: 'Client',
-                  color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                },
-                {
-                  role: 'admin' as const,
-                  name: 'Directeur ONOA (Admin)',
-                  desc: 'Accès complet, configuration, coaches',
-                  badge: 'Admin',
-                  color: 'bg-rose-500/10 text-rose-400 border-rose-500/20'
-                },
-                {
-                  role: 'manager' as const,
-                  name: 'Gestionnaire ONOA',
-                  desc: 'Rapports, activités et abonnements',
-                  badge: 'Manager',
-                  color: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20'
-                },
-                {
-                  role: 'support' as const,
-                  name: 'Support & Assistance ONOA',
-                  desc: 'Gestion des messages et du support',
-                  badge: 'Assistant',
-                  color: 'bg-blue-500/10 text-blue-400 border-blue-500/20'
-                },
-                {
-                  role: 'dev' as const,
-                  name: 'Développeur Système',
-                  desc: 'Débogage et journal technique',
-                  badge: 'Dev',
-                  color: 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                }
-              ].map((mock) => (
-                <button 
-                  key={mock.role}
-                  onClick={() => {
-                    if (onQuickLogin) {
-                      onQuickLogin({
-                        fullName: mock.name,
-                        whatsapp: '0172501137',
-                        email: `${mock.role}@onoa.fitness`,
-                        gender: 'homme',
-                        age: '30/Jan/1995',
-                        goals: {
-                          primary: 'musculation',
-                          secondary: 'cardio',
-                          tertiary: 'récupération' as any
-                        },
-                        role: mock.role
-                      });
-                      setShowLoginSelection(false);
-                    }
-                  }}
-                  className="w-full p-3.5 rounded-xl bg-brand-dark-gray/30 border border-brand-border hover:border-brand-gold hover:bg-brand-dark-gray/60 transition-all flex items-center justify-between text-left group"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-xs text-white group-hover:text-brand-gold transition-colors">{mock.name}</span>
-                      <span className={`text-[8px] px-1.5 py-0.5 rounded uppercase font-black tracking-widest border ${mock.color}`}>
-                        {mock.badge}
-                      </span>
+            <div className="space-y-4">
+              {loginStep === 'input' ? (
+                <div className="space-y-4">
+                  <input
+                    type="tel"
+                    placeholder="Numéro WhatsApp (ex: 0102030405)"
+                    value={loginPhone}
+                    onChange={(e) => setLoginPhone(e.target.value)}
+                    className="w-full h-14 bg-white/5 border border-white/10 rounded-xl px-4 text-white font-bold placeholder:text-white/30 focus:border-brand-gold focus:ring-1 focus:ring-brand-gold outline-none transition-all"
+                  />
+                  <Button 
+                    onClick={handleStartLogin}
+                    className="w-full h-14 bg-brand-gold text-black font-black uppercase tracking-widest text-xs rounded-xl hover:scale-[1.02] active:scale-95 transition-all shadow-[0_0_30px_rgba(199,162,124,0.3)]"
+                  >
+                    Recevoir mon code
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center space-y-6 py-4">
+                  <div className="text-center space-y-2">
+                    <p className="text-white/70 text-xs uppercase tracking-widest">Votre code de connexion :</p>
+                    <div className="bg-white/10 border border-white/20 rounded-xl px-6 py-3">
+                      <span className="text-2xl font-black text-brand-gold tracking-[0.2em]">{loginCode}</span>
                     </div>
-                    <p className="text-[10px] text-white/50">{mock.desc}</p>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-brand-gold opacity-40 group-hover:translate-x-1 group-hover:opacity-100 transition-all shrink-0" />
-                </button>
-              ))}
+                  <div className="text-center space-y-4 max-w-xs">
+                    <p className="text-white/50 text-xs leading-relaxed">
+                      Envoyez ce code à notre Assistante Virtuelle sur WhatsApp pour vous connecter.
+                    </p>
+                    <div className="w-8 h-8 rounded-full border-2 border-brand-gold/30 border-t-brand-gold animate-spin mx-auto" />
+                    <p className="text-[10px] text-brand-gold uppercase tracking-widest animate-pulse">
+                      En attente de réception...
+                    </p>
+                  </div>
+                  <Button 
+                    variant="outline"
+                    onClick={() => {
+                      const whatsappUrl = `https://wa.me/2250172501137?text=${loginCode}`;
+                      window.open(whatsappUrl, '_blank');
+                    }}
+                    className="w-full h-12 bg-transparent border-white/20 text-white font-bold text-xs uppercase tracking-widest rounded-xl hover:bg-white/10"
+                  >
+                    Ouvrir WhatsApp
+                  </Button>
+                </div>
+              )}
             </div>
 
             <Button 
-              onClick={() => setShowLoginSelection(false)}
+              onClick={() => {
+                setShowLoginSelection(false);
+                setLoginStep('input');
+              }}
               className="w-full h-12 bg-white/5 hover:bg-white/10 text-white font-black uppercase tracking-widest text-[10px] rounded-xl transition-all"
             >
               Annuler

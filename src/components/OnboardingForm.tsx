@@ -126,13 +126,13 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
     const code = `ONOA-${Math.floor(1000 + Math.random() * 9000)}`;
     setVerificationCode(code);
     setIsVerifying(true);
-    
+
     try {
       const { error } = await supabase
         .from('whatsapp_verification_codes')
-        .insert([{ 
-           code, 
-           whatsapp_number: normalizeIvoryCoastPhone(formData.whatsapp || '') 
+        .insert([{
+          code,
+          whatsapp_number: normalizeIvoryCoastPhone(formData.whatsapp || '')
         }]);
 
       if (error) throw error;
@@ -140,17 +140,17 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
 
       // Écoute en temps réel du changement de statut via Supabase
       const channel = supabase.channel(`code_${code}`)
-        .on('postgres_changes', { 
-           event: 'UPDATE', 
-           schema: 'public', 
-           table: 'whatsapp_verification_codes', 
-           filter: `code=eq.${code}` 
+        .on('postgres_changes', {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'whatsapp_verification_codes',
+          filter: `code=eq.${code}`
         }, (payload: any) => {
-           if (payload.new.status === 'verified') {
-             toast.success("Authentification réussie !");
-             nextStep();
-             supabase.removeChannel(channel);
-           }
+          if (payload.new.status === 'verified') {
+            toast.success("Authentification réussie !");
+            nextStep();
+            supabase.removeChannel(channel);
+          }
         })
         .subscribe();
 

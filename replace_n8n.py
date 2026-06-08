@@ -13,7 +13,7 @@ req_get = urllib.request.Request(URL, method="GET")
 req_get.add_header("X-N8N-API-KEY", API_KEY)
 
 try:
-    with urllib.request.urlopen(req_get, context=ctx) as response:
+    with urllib.request.urlopen(req_get, timeout=30, context=ctx) as response:
         workflows = json.loads(response.read().decode()).get("data", [])
         
     # 2. Delete them all
@@ -21,7 +21,7 @@ try:
         wf_id = wf.get("id")
         req_del = urllib.request.Request(f"{URL}/{wf_id}", method="DELETE")
         req_del.add_header("X-N8N-API-KEY", API_KEY)
-        urllib.request.urlopen(req_del, context=ctx)
+        urllib.request.urlopen(req_del, timeout=30, context=ctx)
         print(f"Deleted old workflow {wf_id}")
 except Exception as e:
     print(f"Error listing/deleting: {e}")
@@ -39,7 +39,7 @@ for file in os.listdir(dir_path):
         req_post.add_header("Content-Type", "application/json")
         
         try:
-            with urllib.request.urlopen(req_post, data=json.dumps(data).encode('utf-8'), context=ctx) as response:
+            with urllib.request.urlopen(req_post, data=json.dumps(data).encode('utf-8'), timeout=30, context=ctx) as response:
                 result = json.loads(response.read().decode())
                 print(f"✅ Uploaded {file} successfully (ID: {result.get('id')})")
         except Exception as e:

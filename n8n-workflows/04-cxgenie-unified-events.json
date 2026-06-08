@@ -1,0 +1,401 @@
+{
+  "name": "04 - ONOA CXGenie Unified Router",
+  "settings": {},
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cxgenie-events",
+        "options": {}
+      },
+      "name": "Webhook CxGenie Events",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1.1,
+      "position": [
+        250,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const body = $input.item.json.body || {};\nlet eventType = \"unknown\";\n\nif (body.event) {\n  if (body.event.includes(\"no_answer\") || body.event.includes(\"no-answer\")) {\n    eventType = \"no_answer\";\n  } else if (body.event.includes(\"message\") || body.event.includes(\"receive\") || body.event.includes(\"lead\")) {\n    eventType = \"new_message\";\n  } else if (body.event.includes(\"api\")) {\n    eventType = \"api_response\";\n  }\n}\n\n// Extract session ID from message or root\nconst sessionId = body.message?.session_id || body.session_id || body.id || \"\";\n\n// Extract customer data - CxGenie sends it in body.customer\nconst customerPhone = body.customer?.phone_number || body.customer?.phone || body.phone || body.phone_number || \"\";\nconst customerName = body.customer?.name || body.name || \"Prospect ONOA\";\nconst customerEmail = body.customer?.email || body.email || \"\";\nconst countryCode = body.customer?.country_code || body.country_code || \"+225\";\nconst customerId = body.customer?.id || \"\";\n\n// Extract last message content for escalation alerts\nconst lastMessageContent = body.message?.content || \"\";\n\nif (eventType === \"unknown\") {\n  if (customerPhone || customerName !== \"Prospect ONOA\") {\n    eventType = \"new_message\";\n  } else if (sessionId) {\n    eventType = \"no_answer\";\n  }\n}\n\nreturn {\n  json: {\n    eventType,\n    sessionId,\n    customerPhone,\n    customerName,\n    customerEmail,\n    countryCode,\n    customerId,\n    lastMessageContent,\n    originalBody: body\n  }\n};"
+      },
+      "name": "Classify Event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        450,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "dataType": "string",
+        "value1": "={{ $json.eventType }}",
+        "rules": {
+          "rules": [
+            {
+              "operation": "equal",
+              "value2": "no_answer"
+            },
+            {
+              "operation": "equal",
+              "value2": "new_message"
+            },
+            {
+              "operation": "equal",
+              "value2": "api_response"
+            }
+          ]
+        }
+      },
+      "name": "Route Event",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 1,
+      "position": [
+        650,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const json = $input.item.json;\nconst name = json.customerName || \"Client Anonyme\";\nconst phone = json.customerPhone || \"Non renseign\u00e9\";\nconst countryCode = json.countryCode || \"+225\";\nconst lastMessage = json.lastMessageContent || \"...\";\n\nconst alertMessage = `\u26a0\ufe0f *ALERTE ONOA : Chatbot Bloqu\u00e9*\\n\\n` +\n  `*Client* : ${name}\\n` +\n  `*WhatsApp* : ${countryCode}${phone}\\n\\n` +\n  `*Dernier message incompris* :\\n` +\n  `_\"${lastMessage}\"_\\n\\n` +\n  `Veuillez prendre le relais rapidement.`;\n\nreturn {\n  json: {\n    messageText: alertMessage,\n    recipientNumber: \"2250101352836\",\n    sessionId: json.sessionId || \"\",\n    customerPhone: `${countryCode}${phone}`,\n    status: \"escalated\"\n  }\n};"
+      },
+      "name": "Format Alert Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        850,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://onoa-whatsapp-api.onrender.com/message/sendText/OnoaBot",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "OnoaSecureKey2026!"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "number",
+              "value": "={{ $json.recipientNumber }}"
+            },
+            {
+              "name": "text",
+              "value": "={{ $json.messageText }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Send WhatsApp to Assistant",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1100,
+        50
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ihzvgrjqyyufrjtsiprb.supabase.co/rest/v1/cxgenie_sessions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImloenZncmpxeXl1ZnJqdHNpcHJiIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTcwOTEwMCwiZXhwIjoyMDk1Mjg1MTAwfQ.xVlX1xGxvRNi5sYuVK6HZjfzN7_wSdx4G6zdltRN6yQ"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImloenZncmpxeXl1ZnJqdHNpcHJiIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTcwOTEwMCwiZXhwIjoyMDk1Mjg1MTAwfQ.xVlX1xGxvRNi5sYuVK6HZjfzN7_wSdx4G6zdltRN6yQ"
+            },
+            {
+              "name": "Prefer",
+              "value": "resolution=merge-duplicates"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "cxgenie_session_id",
+              "value": "={{ $json.sessionId }}"
+            },
+            {
+              "name": "customer_whatsapp",
+              "value": "={{ $json.customerPhone }}"
+            },
+            {
+              "name": "status",
+              "value": "={{ $json.status }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Upsert Session status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1100,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const json = $input.item.json;\nlet phone = json.customerPhone || \"\";\nlet name = json.customerName || \"Prospect ONOA\";\nlet email = json.customerEmail || \"\";\nlet countryCode = json.countryCode || \"+225\";\nlet customerId = json.customerId || \"\";\n\n// Clean the phone number\nlet cleaned = phone.replace(/[^\\d]/g, '');\n\n// If the number has fewer than 8 digits (e.g. 7604141 from CxGenie),\n// it needs the country_code prefix treatment\n// CxGenie sends country_code separately (e.g. \"+225\") and phone as local digits\n\n// Strip any leading country code that might be included\nif (cleaned.startsWith('225') && cleaned.length > 9) {\n  cleaned = cleaned.substring(3);\n}\n\n// Remove leading 0 if present (local format)\nif (cleaned.startsWith('0') && (cleaned.length === 10 || cleaned.length === 9)) {\n  cleaned = cleaned.substring(1);\n}\n\n// Handle 8-digit old format \u2192 10-digit new format (Ivory Coast migration)\nif (cleaned.length === 8) {\n  const prefix2 = cleaned.substring(0, 2);\n  const isOrange = ['07','08','09','47','48','49','67','68','69','77','78','79','87','88','89','97','98'].includes(prefix2);\n  const isMtn = ['04','05','06','44','45','46','64','65','66','74','75','76','84','85','86','94','95','96','40','50','60','70','80','90'].includes(prefix2);\n  const isMoov = ['01','02','03','41','42','43','61','62','63','71','72','73','81','82','83','91','92'].includes(prefix2);\n\n  if (isOrange) {\n    cleaned = '07' + cleaned;\n  } else if (isMtn) {\n    cleaned = '05' + cleaned;\n  } else if (isMoov) {\n    cleaned = '01' + cleaned;\n  }\n}\n\n// Handle 7-digit numbers (very old format or partial) - prefix with 0 and retry\nif (cleaned.length === 7) {\n  // Try to detect operator from first digit\n  const first = cleaned[0];\n  if (['7','8','9'].includes(first)) {\n    cleaned = '07' + cleaned; // Orange\n  } else if (['4','5','6'].includes(first)) {\n    cleaned = '05' + cleaned; // MTN  \n  } else if (['1','2','3'].includes(first)) {\n    cleaned = '01' + cleaned; // Moov\n  } else {\n    cleaned = '07' + cleaned; // Default to Orange\n  }\n}\n\n// Remove leading 0 for international format\nif (cleaned.length === 10 && cleaned.startsWith('0')) {\n  cleaned = cleaned.substring(1);\n}\n\nconst normalizedPhone = `+225${cleaned}`;\n\nreturn {\n  json: {\n    full_name: name,\n    whatsapp: normalizedPhone,\n    email: email,\n    cxgenie_customer_id: customerId,\n    sessionId: json.sessionId || \"\"\n  }\n};"
+      },
+      "name": "Normalize Phone",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        850,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ihzvgrjqyyufrjtsiprb.supabase.co/rest/v1/cxgenie_leads",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImloenZncmpxeXl1ZnJqdHNpcHJiIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTcwOTEwMCwiZXhwIjoyMDk1Mjg1MTAwfQ.xVlX1xGxvRNi5sYuVK6HZjfzN7_wSdx4G6zdltRN6yQ"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImloenZncmpxeXl1ZnJqdHNpcHJiIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTcwOTEwMCwiZXhwIjoyMDk1Mjg1MTAwfQ.xVlX1xGxvRNi5sYuVK6HZjfzN7_wSdx4G6zdltRN6yQ"
+            },
+            {
+              "name": "Prefer",
+              "value": "resolution=merge-duplicates"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "full_name",
+              "value": "={{ $json.full_name }}"
+            },
+            {
+              "name": "whatsapp",
+              "value": "={{ $json.whatsapp }}"
+            },
+            {
+              "name": "email",
+              "value": "={{ $json.email }}"
+            },
+            {
+              "name": "cxgenie_customer_id",
+              "value": "={{ $json.cxgenie_customer_id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Upsert Lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1100,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ihzvgrjqyyufrjtsiprb.supabase.co/rest/v1/cxgenie_sessions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImloenZncmpxeXl1ZnJqdHNpcHJiIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTcwOTEwMCwiZXhwIjoyMDk1Mjg1MTAwfQ.xVlX1xGxvRNi5sYuVK6HZjfzN7_wSdx4G6zdltRN6yQ"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImloenZncmpxeXl1ZnJqdHNpcHJiIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTcwOTEwMCwiZXhwIjoyMDk1Mjg1MTAwfQ.xVlX1xGxvRNi5sYuVK6HZjfzN7_wSdx4G6zdltRN6yQ"
+            },
+            {
+              "name": "Prefer",
+              "value": "resolution=merge-duplicates"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "cxgenie_session_id",
+              "value": "={{ $json.sessionId }}"
+            },
+            {
+              "name": "customer_whatsapp",
+              "value": "={{ $json.whatsapp }}"
+            },
+            {
+              "name": "status",
+              "value": "active"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Upsert Session (Lead)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        1100,
+        450
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ihzvgrjqyyufrjtsiprb.supabase.co/rest/v1/cxgenie_sessions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImloenZncmpxeXl1ZnJqdHNpcHJiIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTcwOTEwMCwiZXhwIjoyMDk1Mjg1MTAwfQ.xVlX1xGxvRNi5sYuVK6HZjfzN7_wSdx4G6zdltRN6yQ"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImloenZncmpxeXl1ZnJqdHNpcHJiIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTcwOTEwMCwiZXhwIjoyMDk1Mjg1MTAwfQ.xVlX1xGxvRNi5sYuVK6HZjfzN7_wSdx4G6zdltRN6yQ"
+            },
+            {
+              "name": "Prefer",
+              "value": "resolution=merge-duplicates"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "cxgenie_session_id",
+              "value": "={{ $json.sessionId || \"unknown\" }}"
+            },
+            {
+              "name": "customer_whatsapp",
+              "value": "={{ $json.customerPhone || \"unknown\" }}"
+            },
+            {
+              "name": "status",
+              "value": "api_call"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Log API Event in Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        850,
+        600
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook CxGenie Events": {
+      "main": [
+        [
+          {
+            "node": "Classify Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify Event": {
+      "main": [
+        [
+          {
+            "node": "Route Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Event": {
+      "main": [
+        [
+          {
+            "node": "Format Alert Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Normalize Phone",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log API Event in Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Alert Message": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp to Assistant",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Upsert Session status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Phone": {
+      "main": [
+        [
+          {
+            "node": "Upsert Lead",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Upsert Session (Lead)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
