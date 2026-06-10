@@ -36,9 +36,24 @@ interface WelcomeScreenProps {
   config: AppConfig;
   onQuickLogin?: (profile: UserProfile) => void;
   user?: UserProfile | null;
+  siteContent: Record<string, any>;
+  language?: 'fr' | 'en';
+  onUpdateLanguage?: (lang: 'fr' | 'en') => void;
 }
 
-export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeScreenProps) {
+export function WelcomeScreen({ onStart, config, onQuickLogin, user, siteContent, language, onUpdateLanguage }: WelcomeScreenProps) {
+  const getContent = (key: string, defaultValue: string) => {
+    const entry = siteContent && siteContent[key];
+    if (entry === undefined || entry === null) return defaultValue;
+    if (typeof entry === 'object') {
+      if (language && language !== 'fr' && entry[language]) {
+        return entry[language];
+      }
+      return entry.default !== undefined ? entry.default : defaultValue;
+    }
+    return entry;
+  };
+
   const [showQRCode, setShowQRCode] = useState(false);
   const [showTour, setShowTour] = useState(false);
   const [showMedia, setShowMedia] = useState(false);
@@ -67,9 +82,9 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
   
   // Custom login state
   const [showLoginSelection, setShowLoginSelection] = useState(false);
-  const [loginStep, setLoginStep] = useState<'input' | 'verifying'>('input');
-  const [loginPhone, setLoginPhone] = useState('');
-  const [loginCode, setLoginCode] = useState('');
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [isLoginLoading, setIsLoginLoading] = useState(false);
   const [isDemoMode, setIsDemoMode] = useState(false);
 
   useEffect(() => {
@@ -174,78 +189,47 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
   };
 
   const handleStartLogin = async () => {
-    if (!loginPhone || loginPhone.length < 8) {
-      toast.error("Veuillez entrer un numéro valide");
+    if (!loginEmail || !loginPassword) {
+      toast.error("Veuillez remplir tous les champs");
       return;
     }
-    const code = 'ONOA-' + Math.random().toString(36).substring(2, 6).toUpperCase();
-    setLoginCode(code);
-    setLoginStep('verifying');
+    setIsLoginLoading(true);
 
     try {
-      const normalizedPhone = normalizeIvoryCoastPhone(loginPhone);
-      const { error } = await supabase
-        .from('whatsapp_verification_codes')
-        .insert([{
-          code,
-          whatsapp_number: normalizedPhone
-        }]);
-        
-      if (error) throw error;
+      const { error } = await supabase.auth.signInWithPassword({
+        email: loginEmail,
+        password: loginPassword,
+      });
 
-      // Listen for validation
-      const channel = supabase.channel(`login_code_${code}`)
-        .on('postgres_changes', {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'whatsapp_verification_codes',
-          filter: `code=eq.${code}`
-        }, async (payload: any) => {
-          if (payload.new.status === 'verified') {
-            supabase.removeChannel(channel);
-            toast.success("Authentification réussie !");
-            
-            // Fetch profile
-            const { data: profileData, error: profileError } = await supabase
-              .from('profiles')
-              .select('*')
-              .eq('whatsapp', normalizedPhone)
-              .single();
-              
-            if (profileError || !profileData) {
-              toast.error("Profil introuvable. Veuillez vous inscrire.");
-              setShowLoginSelection(false);
-              return;
-            }
-            
-            // Reconstruct UserProfile
-            const profile: UserProfile = {
-              fullName: profileData.full_name,
-              whatsapp: profileData.whatsapp,
-              secondaryWhatsapp: profileData.secondary_whatsapp,
-              email: profileData.email,
-              gender: profileData.gender as any,
-              age: profileData.age,
-              role: profileData.role as any,
-              goals: profileData.goals,
-              otherGoal: profileData.other_goal
-            };
-            
-            if (onQuickLogin) {
-              onQuickLogin(profile);
-            }
-            setShowLoginSelection(false);
-          }
-        })
-        .subscribe();
-
-      // Open WhatsApp
-      const whatsappUrl = `https://wa.me/2250172501137?text=${code}`;
-      window.open(whatsappUrl, '_blank');
+      if (error) {
+        if (error.message.includes('Email not confirmed')) {
+          toast.error("Veuillez vérifier votre boîte mail pour confirmer votre compte.");
+        } else {
+          toast.error("Email ou mot de passe incorrect");
+        }
+        return;
+      }
+      
+      // La redirection et le chargement du profil seront gérés automatiquement 
+      // par le listener onAuthStateChange dans App.tsx
+      setShowLoginSelection(false);
 
     } catch (err: any) {
-      toast.error("Erreur lors de la génération du code.");
-      setLoginStep('input');
+      toast.error("Erreur lors de la connexion.");
+    } finally {
+      setIsLoginLoading(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: window.location.origin
+      }
+    });
+    if (error) {
+      toast.error("Erreur de connexion Google");
     }
   };
 
@@ -347,7 +331,7 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
             <ScrollArea className="flex-1">
               <div className="p-6 pt-12 sm:p-8 sm:pt-12">
                 <div className="flex justify-center mb-10">
-                  <img src={config.logoUrl || undefined} alt="ONOA Logo" className="w-32 object-contain" />
+                  <img src={config.logoUrl || undefined} alt="ONOA Logo" className="w-32 object-contain cursor-pointer" onClick={() => window.location.reload()} />
                 </div>
                 
                 <div className="space-y-10">
@@ -459,13 +443,21 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
                 {/* Connection Section */}
                 {!user && (
                   <div className="space-y-4">
-                    <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-gold opacity-60">Déjà membre ?</h3>
-                    <Button 
-                      onClick={() => setShowLoginSelection(true)}
-                      className="w-full py-6 bg-brand-dark-gray/30 hover:bg-brand-gold hover:text-black border border-brand-gold/50 text-brand-gold uppercase tracking-[0.2em] font-black text-[10px] sm:text-xs rounded-xl shadow-lg transition-all duration-300 glass"
-                    >
-                      Se connecter
-                    </Button>
+                    <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-gold opacity-60">Espace Athlète</h3>
+                    <div className="flex flex-col gap-3">
+                      <Button 
+                        onClick={onStart}
+                        className="w-full py-6 bg-brand-gold hover:bg-brand-gold/90 text-black uppercase tracking-[0.2em] font-black text-[10px] sm:text-xs rounded-xl shadow-lg transition-all duration-300"
+                      >
+                        Créer mon Profil
+                      </Button>
+                      <Button 
+                        onClick={() => setShowLoginSelection(true)}
+                        className="w-full py-6 bg-brand-dark-gray/30 hover:bg-white/10 border border-brand-border text-white uppercase tracking-[0.2em] font-black text-[10px] sm:text-xs rounded-xl transition-all duration-300 glass"
+                      >
+                        Me Connecter
+                      </Button>
+                    </div>
                   </div>
                 )}
 
@@ -484,22 +476,13 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
                       <Link2 className="w-5 h-5 text-white" />
                       <span className="text-[8px] uppercase font-bold text-white/50">Copier</span>
                     </button>
-                    <a href="https://wa.me/2250172501137" target="_blank" rel="noreferrer" className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-[#25D366]/10 border border-[#25D366]/20 flex flex-col justify-center items-center gap-1 hover:border-[#25D366] transition-colors">
+                    <button onClick={() => {
+                      const text = encodeURIComponent("Rejoins l'équipe ONOA Fitness ! Découvre le coaching premium : " + window.location.href);
+                      window.open(`https://wa.me/?text=${text}`, '_blank');
+                    }} className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-[#25D366]/10 border border-[#25D366]/20 flex flex-col justify-center items-center gap-1 hover:border-[#25D366] transition-colors">
                       <MessageCircle className="w-5 h-5 text-[#25D366]" />
                       <span className="text-[8px] uppercase font-bold text-[#25D366]/80">WhatsApp</span>
-                    </a>
-                    <a href="https://instagram.com/onoa_fitness" target="_blank" rel="noreferrer" className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-[#E1306C]/10 border border-[#E1306C]/20 flex flex-col justify-center items-center gap-1 hover:border-[#E1306C] transition-colors">
-                      <Instagram className="w-5 h-5 text-[#E1306C]" />
-                      <span className="text-[8px] uppercase font-bold text-[#E1306C]/80">Instagram</span>
-                    </a>
-                    <a href="#" target="_blank" rel="noreferrer" className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-[#00f2fe]/10 border border-[#00f2fe]/20 flex flex-col justify-center items-center gap-1 hover:border-[#00f2fe] transition-colors">
-                      <Video className="w-5 h-5 text-[#00f2fe]" />
-                      <span className="text-[8px] uppercase font-bold text-[#00f2fe]/80">TikTok</span>
-                    </a>
-                    <a href="#" target="_blank" rel="noreferrer" className="flex-shrink-0 w-16 h-16 rounded-[8px] bg-[#FFFC00]/10 border border-[#FFFC00]/20 flex flex-col justify-center items-center gap-1 hover:border-[#FFFC00] transition-colors">
-                      <Camera className="w-5 h-5 text-[#FFFC00]" />
-                      <span className="text-[8px] uppercase font-bold text-[#FFFC00]/80">Snapchat</span>
-                    </a>
+                    </button>
                   </div>
                 </div>
 
@@ -524,11 +507,10 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
                 <div className="space-y-4">
                   <div className="flex items-center gap-2 text-brand-gold mb-2">
                     <MapPin className="w-4 h-4" />
-                    <span className="text-[10px] sm:text-xs font-bold uppercase tracking-widest">Localisation</span>
+                    <span className="text-[10px] sm:text-xs font-bold uppercase tracking-widest">{getContent('welcome.contact.title', 'Localisation')}</span>
                   </div>
                   <p className="text-[10px] sm:text-xs text-muted-foreground opacity-60 leading-relaxed font-bold whitespace-pre-line max-w-[250px]">
-                    Abidjan, Côte d'Ivoire Djibi, Angr<br />
-                    8ème Tranche, carrefour EL Béthel
+                    {getContent('welcome.contact.address', "Abidjan, Côte d'Ivoire Djibi, Angr\n8ème Tranche, carrefour EL Béthel")}
                   </p>
                 </div>
               </div>
@@ -583,17 +565,21 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
           transition={{ duration: 0.8, ease: "easeOut" }}
           className={`flex ${logoAlignmentClass} w-full mb-6 sm:mb-10 px-4 shrink-0 landscape:mb-4`}
         >
-          <a href="https://ihzvgrjqyyufrjtsiprb.supabase.co/storage/v1/object/public/Medias/images/" target="_blank" rel="noopener noreferrer">
+          <div 
+            className="relative cursor-pointer" 
+            onClick={() => window.location.reload()}
+          >
             <img 
               src={config.logoUrl || undefined} 
               alt="ONOA Logo" 
               style={{ 
                 width: Math.max(140, config.logoSize),
-                mixBlendMode: 'screen' 
+                height: 'auto'
               }}
-              className="object-contain max-h-[120px] sm:max-h-none hover:scale-105 transition-transform"
+              className="object-contain filter drop-shadow-2xl brightness-0 invert opacity-90 transition-all duration-700 hover:opacity-100 hover:scale-105"
             />
-          </a>
+            <div className="absolute inset-0 bg-brand-gold/20 blur-3xl rounded-full mix-blend-screen opacity-0 hover:opacity-50 transition-opacity duration-700"></div>
+          </div>
         </motion.div>
 
         <motion.div
@@ -603,12 +589,12 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
           className="text-center space-y-6 sm:space-y-8 w-full max-w-full px-4"
         >
           <h1 className="text-[clamp(1.8rem,9vw,5rem)] font-extrabold text-white leading-tight tracking-[0.2em] uppercase">
-            <span className="whitespace-nowrap">VOTRE ÉLITE</span> <br />
-            <span className="text-brand-gold italic whitespace-nowrap">FITNESS</span>
+            <span className="whitespace-nowrap">{getContent('welcome.hero.title_line1', 'VOTRE ÉLITE')}</span> <br />
+            <span className="text-brand-gold italic whitespace-nowrap">{getContent('welcome.hero.title_line2', 'FITNESS')}</span>
           </h1>
           <div className="h-1.5 w-16 bg-brand-gold mx-auto rounded-full" />
           <p className="text-brand-cream/80 text-[clamp(0.5rem,2.5vw,1rem)] sm:whitespace-nowrap sm:mx-auto max-w-2xl mx-auto uppercase tracking-[0.2em] sm:tracking-[0.3em] font-bold">
-            Rejoignez notre club et obtenez des séances offertes
+            {getContent('welcome.hero.subtitle', 'Rejoignez notre club et obtenez des séances offertes')}
           </p>
         </motion.div>
 
@@ -622,7 +608,7 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
             onClick={onStart}
             className="w-full h-14 sm:h-18 lg:h-20 text-xs sm:text-base font-black rounded-[12px] sm:rounded-3xl glass text-brand-gold border border-brand-gold/30 shadow-[0_0_60px_rgba(199,162,124,0.25)] hover:bg-white/10 hover:border-brand-gold/50 transition-all active:scale-[0.98] uppercase tracking-[0.4em]"
           >
-            {user ? "Tableau de Bord" : "Accès Membre"}
+            {user ? "Tableau de Bord" : getContent('welcome.hero.btnStart', 'Accès Membre')}
             <ChevronRight className="ml-2 sm:ml-4 w-5 h-5 sm:w-6 sm:h-6 text-brand-gold" />
           </Button>
 
@@ -1222,7 +1208,7 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
               <div key={coach.id} className="w-full h-full flex flex-col md:flex-row relative">
                 {/* ONOA Watermark for Branding */}
                 <div className="absolute top-8 left-8 z-20 opacity-20 pointer-events-none hidden sm:block">
-                  <img src={config.logoUrl || undefined} alt="ONOA" className="w-24 object-contain brightness-0 invert" />
+                  <img src={config.logoUrl || undefined} alt="ONOA" className="w-24 object-contain brightness-0 invert cursor-pointer" onClick={() => window.location.reload()} />
                 </div>
 
                 {/* Image Side */}
@@ -1295,7 +1281,7 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
                         </Button>
                         <Button 
                           variant="outline"
-                          onClick={() => window.open(`https://wa.me/2250172501137?text=${encodeURIComponent(`Bonjour, je souhaite réserver une séance avec le coach ${coach.name}`)}`, '_blank')}
+                          onClick={() => window.open(`https://wa.me/${config.whatsappContact || '2250101352836'}?text=${encodeURIComponent(`Bonjour, je souhaite réserver une séance avec le coach ${coach.name}`)}`, '_blank')}
                           className="w-full sm:flex-1 bg-transparent border border-brand-gold/50 text-brand-gold hover:bg-brand-gold hover:text-black uppercase tracking-[0.2em] font-black rounded-2xl h-16 sm:h-20 text-xs sm:text-sm transition-all shadow-lg flex items-center justify-center gap-3 active:scale-95"
                         >
                            <svg viewBox="0 0 24 24" className="w-6 h-6 fill-current drop-shadow-md">
@@ -1395,8 +1381,7 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
               <p className="text-white/50 text-[10px] sm:text-xs uppercase tracking-[0.2em]">
                 {isDemoMode 
                   ? "Sélectionnez un profil pour vous connecter" 
-                  : (loginStep === 'input' ? 'Entrez votre numéro WhatsApp' : 'Validation en cours')
-                }
+                  : 'Saisissez vos identifiants pour continuer'}
               </p>
             </div>
 
@@ -1476,48 +1461,48 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user }: WelcomeSc
                     </button>
                   ))}
                 </div>
-              ) : loginStep === 'input' ? (
+              ) : (
                 <div className="space-y-4">
                   <input
-                    type="tel"
-                    placeholder="Numéro WhatsApp (ex: 0102030405)"
-                    value={loginPhone}
-                    onChange={(e) => setLoginPhone(e.target.value)}
+                    type="email"
+                    placeholder="Adresse Email"
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    className="w-full h-14 bg-white/5 border border-white/10 rounded-xl px-4 text-white font-bold placeholder:text-white/30 focus:border-brand-gold focus:ring-1 focus:ring-brand-gold outline-none transition-all"
+                  />
+                  <input
+                    type="password"
+                    placeholder="Mot de passe"
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
                     className="w-full h-14 bg-white/5 border border-white/10 rounded-xl px-4 text-white font-bold placeholder:text-white/30 focus:border-brand-gold focus:ring-1 focus:ring-brand-gold outline-none transition-all"
                   />
                   <Button 
                     onClick={handleStartLogin}
+                    disabled={isLoginLoading}
                     className="w-full h-14 bg-brand-gold text-black font-black uppercase tracking-widest text-xs rounded-xl hover:scale-[1.02] active:scale-95 transition-all shadow-[0_0_30px_rgba(199,162,124,0.3)]"
                   >
-                    Recevoir mon code
+                    {isLoginLoading ? 'Connexion...' : 'Se Connecter'}
                   </Button>
-                </div>
-              ) : (
-                <div className="flex flex-col items-center space-y-6 py-4">
-                  <div className="text-center space-y-2">
-                    <p className="text-white/70 text-xs uppercase tracking-widest">Votre code de connexion :</p>
-                    <div className="bg-white/10 border border-white/20 rounded-xl px-6 py-3">
-                      <span className="text-2xl font-black text-brand-gold tracking-[0.2em]">{loginCode}</span>
-                    </div>
+                  
+                  <div className="relative flex items-center py-2">
+                    <div className="flex-grow border-t border-white/10"></div>
+                    <span className="flex-shrink-0 mx-4 text-white/30 text-[10px] uppercase font-bold tracking-widest">Ou continuer avec</span>
+                    <div className="flex-grow border-t border-white/10"></div>
                   </div>
-                  <div className="text-center space-y-4 max-w-xs">
-                    <p className="text-white/50 text-xs leading-relaxed">
-                      Envoyez ce code à notre Assistante Virtuelle sur WhatsApp pour vous connecter.
-                    </p>
-                    <div className="w-8 h-8 rounded-full border-2 border-brand-gold/30 border-t-brand-gold animate-spin mx-auto" />
-                    <p className="text-[10px] text-brand-gold uppercase tracking-widest animate-pulse">
-                      En attente de réception...
-                    </p>
-                  </div>
+
                   <Button 
+                    onClick={handleGoogleLogin}
                     variant="outline"
-                    onClick={() => {
-                      const whatsappUrl = `https://wa.me/2250172501137?text=${loginCode}`;
-                      window.open(whatsappUrl, '_blank');
-                    }}
-                    className="w-full h-12 bg-transparent border-white/20 text-white font-bold text-xs uppercase tracking-widest rounded-xl hover:bg-white/10"
+                    className="w-full h-14 bg-white text-black hover:bg-gray-100 hover:text-black font-black text-xs rounded-xl flex items-center justify-center gap-3 transition-all"
                   >
-                    Ouvrir WhatsApp
+                    <svg className="w-5 h-5" viewBox="0 0 24 24">
+                      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+                      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+                      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
+                      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+                    </svg>
+                    Google
                   </Button>
                 </div>
               )}
