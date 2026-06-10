@@ -574,9 +574,9 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user, siteContent
               alt="ONOA Logo" 
               style={{ 
                 width: Math.max(140, config.logoSize),
-                height: 'auto'
+                mixBlendMode: 'screen' 
               }}
-              className="object-contain filter drop-shadow-2xl brightness-0 invert opacity-90 transition-all duration-700 hover:opacity-100 hover:scale-105"
+              className="object-contain max-h-[120px] sm:max-h-none hover:scale-105 transition-transform duration-500"
             />
             <div className="absolute inset-0 bg-brand-gold/20 blur-3xl rounded-full mix-blend-screen opacity-0 hover:opacity-50 transition-opacity duration-700"></div>
           </div>
