@@ -117,7 +117,14 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
   };
 
   const isStaffInitial = user.role === 'admin' || user.role === 'manager' || user.role === 'support' || user.role === 'dev';
-  const [activeTab, setActiveTab] = useState(isStaffInitial ? 'scanner' : 'home');
+  
+  const sitePermissions = siteContent?.site_permissions || {};
+  const hasConfigAccess = user.role === 'admin' || sitePermissions?.admin_panel?.[user.role] === true;
+  const hasCmsAccess = user.role === 'admin' || sitePermissions?.customizer?.[user.role] === true;
+  const hasClientsAccess = user.role === 'admin' || sitePermissions?.users_view?.[user.role] !== false;
+  const hasScannerAccess = user.role === 'admin' || sitePermissions?.pass_management?.[user.role] !== false;
+
+  const [activeTab, setActiveTab] = useState(isStaffInitial ? (hasCmsAccess ? 'cms' : (hasScannerAccess ? 'scanner' : 'clients')) : 'home');
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   // Profile Edit State
@@ -235,7 +242,7 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
   const [scanMessage, setScanMessage] = useState<{ type: 'success' | 'error' | '', text: string }>({ type: '', text: '' });
   
   const [activeScannerTab, setActiveScannerTab] = useState<'camera' | 'manual'>('manual');
-  const [activeScannerView, setActiveScannerView] = useState<'terminal' | 'scanner'>('terminal');
+  const [activeScannerView, setActiveScannerView] = useState<'terminal' | 'scanner'>('scanner');
   const [scannedPassInfo, setScannedPassInfo] = useState<any | null>(null);
   const [consumeLoading, setConsumeLoading] = useState(false);
   const [manualCardId, setManualCardId] = useState('');
@@ -1281,15 +1288,6 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
               {/* Horizontal Tabs to switch between Terminal and Scanner */}
               <div className="flex gap-2 p-1 bg-black/40 rounded-xl border border-white/5 mb-6">
                 <button
-                  onClick={() => setActiveScannerView('terminal')}
-                  className={`flex-1 py-3 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 ${
-                    activeScannerView === 'terminal' ? 'bg-brand-gold text-black shadow-[0_0_20px_rgba(199,162,124,0.3)]' : 'text-white/40 hover:text-white'
-                  }`}
-                >
-                  <MessageSquare className="w-4 h-4" />
-                  Terminal WhatsApp
-                </button>
-                <button
                   onClick={() => setActiveScannerView('scanner')}
                   className={`flex-1 py-3 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 ${
                     activeScannerView === 'scanner' ? 'bg-brand-gold text-black shadow-[0_0_20px_rgba(199,162,124,0.3)]' : 'text-white/40 hover:text-white'
@@ -1297,6 +1295,15 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
                 >
                   <QrCode className="w-4 h-4" />
                   Scanner & Valider
+                </button>
+                <button
+                  onClick={() => setActiveScannerView('terminal')}
+                  className={`flex-1 py-3 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 ${
+                    activeScannerView === 'terminal' ? 'bg-brand-gold text-black shadow-[0_0_20px_rgba(199,162,124,0.3)]' : 'text-white/40 hover:text-white'
+                  }`}
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  Terminal WhatsApp
                 </button>
               </div>
 
@@ -1510,7 +1517,7 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
         )}
 
               
-          {activeTab === 'clients' && isStaff && (
+          {activeTab === 'clients' && isStaff && hasClientsAccess && (
             <motion.section 
               initial="hidden" animate="show"
               className="space-y-6 flex flex-col items-center justify-center py-10"
@@ -1519,7 +1526,7 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
             </motion.section>
           )}
 
-          {activeTab === 'cms' && isStaff && (
+          {activeTab === 'cms' && isStaff && hasCmsAccess && (
             <motion.section initial="hidden" animate="show" className="space-y-6">
               <div className="flex items-center gap-2 mb-2">
                 <Layout className="w-5 h-5 text-brand-gold" />
@@ -1529,7 +1536,7 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
             </motion.section>
           )}
 
-          {activeTab === 'config' && isStaff && (
+          {activeTab === 'config' && isStaff && (hasConfigAccess || user.role === 'support') && (
             user.role === 'support' ? (
               <motion.section 
                 initial="hidden" animate="show" variants={containerVariants}
@@ -1626,7 +1633,7 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
               </motion.section>
             ) : (
               <motion.section initial="hidden" animate="show" className="space-y-6">
-                {isAdmin ? (
+                {hasConfigAccess ? (
                   <div className="w-full">
                     <AdminPanel config={config} onUpdate={onUpdateConfig} />
                   </div>
@@ -1675,21 +1682,7 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
             </>
           ) : (
             <>
-             <button 
-               onClick={() => setActiveTab('scanner')}
-               className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'scanner' ? 'text-brand-gold scale-110' : 'text-white/30 hover:text-white'}`}
-             >
-              <QrCode className="w-6 h-6" />
-              <span className="text-[8px] uppercase font-black tracking-widest">Scanner</span>
-             </button>
-             <button 
-               onClick={() => setActiveTab('clients')}
-               className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'clients' ? 'text-brand-gold scale-110' : 'text-white/30 hover:text-white'}`}
-             >
-              <Users className="w-6 h-6" />
-              <span className="text-[8px] uppercase font-black tracking-widest">Clients</span>
-             </button>
-             {user.role !== 'support' && (
+             {hasCmsAccess && (
                <button 
                  onClick={() => setActiveTab('cms')}
                  className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'cms' ? 'text-brand-gold scale-110' : 'text-white/30 hover:text-white'}`}
@@ -1698,13 +1691,33 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
                 <span className="text-[8px] uppercase font-black tracking-widest">Contenus</span>
                </button>
              )}
-             <button 
-               onClick={() => setActiveTab('config')}
-               className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'config' ? 'text-brand-gold scale-110' : 'text-white/30 hover:text-white'}`}
-             >
-              <Settings className="w-6 h-6" />
-              <span className="text-[8px] uppercase font-black tracking-widest">Config</span>
-             </button>
+             {(hasConfigAccess || user.role === 'support') && (
+               <button 
+                 onClick={() => setActiveTab('config')}
+                 className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'config' ? 'text-brand-gold scale-110' : 'text-white/30 hover:text-white'}`}
+               >
+                <Settings className="w-6 h-6" />
+                <span className="text-[8px] uppercase font-black tracking-widest">Config</span>
+               </button>
+             )}
+             {hasClientsAccess && (
+               <button 
+                 onClick={() => setActiveTab('clients')}
+                 className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'clients' ? 'text-brand-gold scale-110' : 'text-white/30 hover:text-white'}`}
+               >
+                <Users className="w-6 h-6" />
+                <span className="text-[8px] uppercase font-black tracking-widest">Clients</span>
+               </button>
+             )}
+             {hasScannerAccess && (
+               <button 
+                 onClick={() => setActiveTab('scanner')}
+                 className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'scanner' ? 'text-brand-gold scale-110' : 'text-white/30 hover:text-white'}`}
+               >
+                <QrCode className="w-6 h-6" />
+                <span className="text-[8px] uppercase font-black tracking-widest">Scanner</span>
+               </button>
+             )}
             </>
           )}
         </nav>
