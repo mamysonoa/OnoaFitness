@@ -190,6 +190,13 @@ export default function App() {
   };
 
   const handleOnboardingComplete = async (profile: UserProfile) => {
+    if (profile.isDemo) {
+      setUser(profile);
+      setView('dashboard');
+      toast.success(`Mode Démo activé : Connecté en tant que ${profile.fullName}`);
+      return;
+    }
+
     const { data: { user: authUser } } = await supabase.auth.getUser();
     if (!authUser) {
       toast.error('Session expirée. Veuillez vous reconnecter.');
@@ -227,10 +234,14 @@ export default function App() {
   };
 
   const handleUpdateUser = async (updatedProfile: UserProfile) => {
+    setUser(updatedProfile);
+    if (updatedProfile.isDemo) {
+      toast.success('Profil démo mis à jour localement');
+      return;
+    }
+
     const { data: { user: authUser } } = await supabase.auth.getUser();
     if (!authUser) return;
-
-    setUser(updatedProfile);
     
     const { error } = await supabase
       .from('profiles')

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence, Reorder } from 'motion/react';
-import { UserProfile, AppConfig } from '@/types';
+import { UserProfile, AppConfig, AppNotification } from '@/types';
 import { 
   Calendar, 
   ClipboardList, 
@@ -27,18 +27,29 @@ import {
   CheckCircle2,
   X,
   Trash2,
-  GripVertical
+  GripVertical,
+  Layout,
+  LayoutDashboard,
+  Loader2,
+  Info,
+  MessageSquare
  } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { DASHBOARD_ITEMS, MOCK_PROMOTIONS, COACHES } from '@/constants';
+import { supabase } from '@/utils/supabase/client';
 import { AdminPanel } from './AdminPanel';
+import { WhatsAppTerminal } from './WhatsAppTerminal';
+import { ClientsManager } from './ClientsManager';
+import { SiteCustomizer } from './SiteCustomizer';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { QRCodeCanvas } from 'qrcode.react';
 import { toast } from 'sonner';
+import { isPushSupported, getPushPermission, isSubscribed, subscribeToPush, unsubscribeFromPush } from '@/utils/pushNotifications';
 
 interface ClientCard {
   id: string;
@@ -61,23 +72,12 @@ interface DashboardProps {
   onHome?: () => void;
   onUpdateConfig: (config: AppConfig) => void;
   onUpdateUser?: (user: UserProfile) => void;
+  siteContent: Record<string, any>;
+  language?: 'fr' | 'en';
+  onUpdateLanguage?: (lang: 'fr' | 'en') => void;
 }
 
-const getClientCards = (): ClientCard[] => {
-  const data = localStorage.getItem('onoa_client_cards');
-  if (data) {
-    try {
-      return JSON.parse(data);
-    } catch (e) {
-      return [];
-    }
-  }
-  return [];
-};
 
-const saveClientCards = (cards: ClientCard[]) => {
-  localStorage.setItem('onoa_client_cards', JSON.stringify(cards));
-};
 
 const ICON_MAP: Record<string, any> = {
   Calendar,
@@ -89,12 +89,35 @@ const ICON_MAP: Record<string, any> = {
   Globe,
   Camera,
   TrendingUp,
-  User,
   Target,
 };
 
-export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUpdateUser }: DashboardProps) {
-  const [activeTab, setActiveTab] = useState('home');
+const getRoleLabel = (role: string) => {
+  switch (role) {
+    case 'admin': return 'Premium Administrateur';
+    case 'support': return 'Assistant Support';
+    case 'manager': return 'Gestionnaire Club';
+    case 'dev': return 'Développeur';
+    case 'client': return 'Membre Athlète Élite';
+    default: return role;
+  }
+};
+
+export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUpdateUser, siteContent, language, onUpdateLanguage }: DashboardProps) {
+  const getContent = (key: string, defaultValue: string) => {
+    const entry = siteContent && siteContent[key];
+    if (entry === undefined || entry === null) return defaultValue;
+    if (typeof entry === 'object') {
+      if (language && language !== 'fr' && entry[language]) {
+        return entry[language];
+      }
+      return entry.default !== undefined ? entry.default : defaultValue;
+    }
+    return entry;
+  };
+
+  const isStaffInitial = user.role === 'admin' || user.role === 'manager' || user.role === 'support' || user.role === 'dev';
+  const [activeTab, setActiveTab] = useState(isStaffInitial ? 'scanner' : 'home');
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   // Profile Edit State
@@ -129,6 +152,108 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
 
   // Notifications State
   const [showNotifications, setShowNotifications] = useState(false);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+
+  // Push Notifications State
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushLoading, setPushLoading] = useState(false);
+  const [pushSupported, setPushSupported] = useState(false);
+  const [needsPwaInstall, setNeedsPwaInstall] = useState(false);
+
+  useEffect(() => {
+    // Check for iOS PWA requirement (Web Push on iOS only works in standalone mode)
+    const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) && !(window as any).MSStream;
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true;
+    
+    if (isIos && !isStandalone) {
+      setNeedsPwaInstall(true);
+      setPushSupported(false); // Hide the standard button to force PWA install first
+    } else {
+      const supported = isPushSupported();
+      setPushSupported(supported);
+      if (supported) {
+        isSubscribed().then(setPushEnabled);
+      }
+    }
+  }, []);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    const fetchNotifications = async () => {
+      if (user && user.isDemo) {
+        const mockNotifs: AppNotification[] = [
+          {
+            id: 'demo-notif-1',
+            user_id: 'demo',
+            title: 'Bienvenue au Club ONOA',
+            message: 'Votre profil Elite est désormais actif. Profitez de nos espaces exclusifs.',
+            type: 'success',
+            is_read: false,
+            created_at: new Date().toISOString()
+          },
+          {
+            id: 'demo-notif-2',
+            user_id: 'demo',
+            title: 'Séance d\'évaluation planifiée',
+            message: 'Votre première séance d\'évaluation physique est programmée avec le coach principal.',
+            type: 'info',
+            is_read: false,
+            created_at: new Date(Date.now() - 3600000).toISOString()
+          }
+        ];
+        setNotifications(mockNotifs);
+        setUnreadCount(2);
+        return;
+      }
+
+      const { data: { user: authUser } } = await supabase.auth.getUser();
+      if (!authUser) return;
+      const { data, error } = await supabase
+        .from('notifications')
+        .select('*')
+        .eq('user_id', authUser.id)
+        .order('created_at', { ascending: false })
+        .limit(20);
+      
+      if (!error && data) {
+        setNotifications(data as AppNotification[]);
+        setUnreadCount(data.filter(n => !n.is_read).length);
+      }
+    };
+    fetchNotifications();
+
+    if (user && user.isDemo) {
+      return;
+    }
+
+    const subscription = supabase
+      .channel('public:notifications')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, payload => {
+        fetchNotifications();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(subscription);
+    };
+  }, [user]);
+
+  const handleOpenNotifications = async (open: boolean) => {
+    setShowNotifications(open);
+    if (open && unreadCount > 0) {
+      if (user && user.isDemo) {
+        setUnreadCount(0);
+        setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+        return;
+      }
+      const { data: { user: authUser } } = await supabase.auth.getUser();
+      if (authUser) {
+        await supabase.from('notifications').update({ is_read: true }).eq('user_id', authUser.id).eq('is_read', false);
+        setUnreadCount(0);
+        setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+      }
+    }
+  };
 
   // Experience & Modals State
   const [showAllExperiences, setShowAllExperiences] = useState(false);
@@ -143,6 +268,48 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
   const [allCards, setAllCards] = useState<ClientCard[]>([]);
   const [selectedScannerCardId, setSelectedScannerCardId] = useState<string>('');
   const [scanMessage, setScanMessage] = useState<{ type: 'success' | 'error' | '', text: string }>({ type: '', text: '' });
+  
+  const [activeScannerTab, setActiveScannerTab] = useState<'camera' | 'manual'>('manual');
+  const [activeScannerView, setActiveScannerView] = useState<'terminal' | 'scanner'>('terminal');
+  const [scannedPassInfo, setScannedPassInfo] = useState<any | null>(null);
+  const [consumeLoading, setConsumeLoading] = useState(false);
+  const [manualCardId, setManualCardId] = useState('');
+  const [cameraActive, setCameraActive] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  
+  const [showFAQModal, setShowFAQModal] = useState(false);
+
+  // CRM Metrics
+  const [leadsCount, setLeadsCount] = useState(0);
+  const [sessionsCount, setSessionsCount] = useState(0);
+
+  useEffect(() => {
+    if (user && (user.role === 'admin' || user.role === 'manager')) {
+      const fetchMetrics = async () => {
+        if (user.isDemo) {
+          setLeadsCount(12);
+          setSessionsCount(45);
+          return;
+        }
+        const today = new Date().toISOString().split('T')[0];
+        // Count leads today
+        const { count: leads } = await supabase
+          .from('cxgenie_leads')
+          .select('*', { count: 'exact', head: true })
+          .gte('created_at', today);
+        if (leads !== null) setLeadsCount(leads);
+
+        // Count sessions
+        const { count: sessions } = await supabase
+          .from('cxgenie_sessions')
+          .select('*', { count: 'exact', head: true })
+          .gte('created_at', today);
+        if (sessions !== null) setSessionsCount(sessions);
+      };
+      
+      fetchMetrics();
+    }
+  }, [user]);
 
   // Gallery
   const [selectedGoalGallery, setSelectedGoalGallery] = useState<string | null>(null);
@@ -156,78 +323,299 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
 
   // Handle auto-generation of the current client's card upon component render
   useEffect(() => {
-    // Generate mock cards if none exist
-    const cards = getClientCards();
-    let currentList = [...cards];
-    if (cards.length === 0) {
-      const mockCards: ClientCard[] = [
-        {
-          id: "ONOA-CARD-0172501137",
-          clientName: "Jean-Eudes Kouassi",
-          whatsapp: "0172501137",
-          email: "jean.eudes@gmail.com",
-          cardName: "1 Séance Offerte - Black Card",
-          amount: 5000,
-          registeredDate: "04/06/2026",
-          expiryDate: "04/07/2026",
-          status: "active",
-          goals: ["musculation", "cardio"]
-        },
-        {
-          id: "ONOA-CARD-0555667788",
-          clientName: "Marie-Claire Djibi",
-          whatsapp: "0555667788",
-          email: "mc.djibi@yahoo.fr",
-          cardName: "1 Séance Offerte - Black Card",
-          amount: 5000,
-          registeredDate: "03/06/2026",
-          expiryDate: "03/07/2026",
-          status: "active",
-          goals: ["remise en forme", "mobilité & pilate"]
-        },
-        {
-          id: "ONOA-CARD-0777889900",
-          clientName: "Karim Touré",
-          whatsapp: "0777889900",
-          email: "karim.toure@onoa.fitness",
-          cardName: "1 Séance Offerte - Black Card",
-          amount: 5000,
-          registeredDate: "01/06/2026",
-          expiryDate: "01/07/2026",
-          status: "consumed",
-          consumedAt: "04/06/2026 08:34",
-          goals: ["cours collectifs", "cardio"]
+    const fetchCards = async () => {
+      if (user && user.isDemo) {
+        const currentList: ClientCard[] = [
+          {
+            id: `ONOA-CARD-0172501137`,
+            clientName: user.fullName,
+            whatsapp: '0172501137',
+            email: user.email,
+            cardName: "1 Séance Offerte - Black Card",
+            amount: 5000,
+            registeredDate: new Date().toLocaleDateString('fr-FR'),
+            expiryDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toLocaleDateString('fr-FR'),
+            status: 'active'
+          },
+          {
+            id: `ONOA-CARD-DEMO-2`,
+            clientName: "Jean Dupont",
+            whatsapp: '22507070707',
+            email: "jean.dupont@gmail.com",
+            cardName: "Pass Découverte 3 Séances",
+            amount: 15000,
+            registeredDate: "10/06/2026",
+            expiryDate: "10/07/2026",
+            status: 'active'
+          },
+          {
+            id: `ONOA-CARD-DEMO-3`,
+            clientName: "Marie Koné",
+            whatsapp: '22508080808',
+            email: "marie.kone@yahoo.fr",
+            cardName: "Pass Premium ONOA",
+            amount: 25000,
+            registeredDate: "01/06/2026",
+            expiryDate: "01/07/2026",
+            status: 'consumed',
+            consumedAt: "05/06/2026 14:30:15"
+          }
+        ];
+        setAllCards(currentList);
+        return;
+      }
+
+      const { data, error } = await supabase.from('client_passes').select('*');
+      
+      let currentList: ClientCard[] = data ? data.map((pass: any) => ({
+        id: pass.id,
+        clientName: pass.client_name,
+        whatsapp: pass.whatsapp,
+        cardName: pass.card_name,
+        amount: pass.amount,
+        registeredDate: pass.registered_date,
+        expiryDate: pass.expiry_date,
+        status: pass.status,
+        consumedAt: pass.consumed_at
+      })) : [];
+
+      if (user && user.role === 'client') {
+        const cardId = `ONOA-CARD-${user.whatsapp || 'MEMBER'}`;
+        const exists = currentList.some((c: any) => c.id === cardId);
+        
+        if (!exists) {
+          const newCard = {
+            id: cardId,
+            client_name: user.fullName,
+            whatsapp: user.whatsapp,
+            card_name: "1 Séance Offerte - Black Card",
+            amount: 5000,
+            registered_date: new Date().toLocaleDateString('fr-FR'),
+            expiry_date: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toLocaleDateString('fr-FR'),
+            status: 'active'
+          };
+          
+          await supabase.from('client_passes').insert(newCard);
+          currentList.push({
+            id: newCard.id,
+            clientName: newCard.client_name,
+            whatsapp: newCard.whatsapp,
+            cardName: newCard.card_name,
+            amount: newCard.amount,
+            registeredDate: newCard.registered_date,
+            expiryDate: newCard.expiry_date,
+            status: newCard.status as 'active'
+          });
         }
-      ];
-      saveClientCards(mockCards);
-      currentList = mockCards;
+      }
+      setAllCards(currentList);
+    };
+
+    fetchCards();
+
+    if (user && user.isDemo) {
+      return;
     }
 
-    if (user && user.role === 'client') {
-      const cardId = `ONOA-CARD-${user.whatsapp || 'MEMBER'}`;
-      const exists = currentList.some(c => c.id === cardId);
-      if (!exists) {
-        const newCard: ClientCard = {
-          id: cardId,
-          clientName: user.fullName,
-          whatsapp: user.whatsapp,
-          email: user.email || '',
-          cardName: "1 Séance Offerte - Black Card",
-          amount: 5000,
-          registeredDate: new Date().toLocaleDateString('fr-FR'),
-          expiryDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toLocaleDateString('fr-FR'),
-          status: 'active',
-          goals: [user.goals.primary, user.goals.secondary, user.goals.tertiary].filter(Boolean) as any[]
-        };
-        currentList.push(newCard);
-        saveClientCards(currentList);
-      }
-    }
-    setAllCards(currentList);
+    // Subscribe to realtime changes
+    const channel = supabase
+      .channel('public:client_passes')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'client_passes' }, () => {
+        fetchCards();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [user]);
 
-  const refreshCards = () => {
-    setAllCards(getClientCards());
+  const refreshCards = async () => {
+    if (user && user.isDemo) {
+      return;
+    }
+    const { data } = await supabase.from('client_passes').select('*');
+    if (data) {
+      setAllCards(data.map((pass: any) => ({
+        id: pass.id,
+        clientName: pass.client_name,
+        whatsapp: pass.whatsapp,
+        cardName: pass.card_name,
+        amount: pass.amount,
+        registeredDate: pass.registered_date,
+        expiryDate: pass.expiry_date,
+        status: pass.status,
+        consumedAt: pass.consumed_at
+      })));
+    }
+  };
+
+  const startCamera = async () => {
+    setCameraActive(true);
+    setScanMessage({ type: '', text: '' });
+    setScannedPassInfo(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+    } catch (e) {
+      toast.error("Impossible d'accéder à la caméra. Vérifiez vos permissions.");
+      setCameraActive(false);
+    }
+  };
+
+  const stopCamera = () => {
+    if (videoRef.current && videoRef.current.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      stream.getTracks().forEach(t => t.stop());
+      videoRef.current.srcObject = null;
+    }
+    setCameraActive(false);
+  };
+
+  const handleScanCard = async (cardId: string) => {
+    if (!cardId) return;
+    const cleanId = cardId.trim();
+    setScannedCardId(cleanId);
+    setScanMessage({ type: '', text: '' });
+    setScannedPassInfo(null);
+    
+    if (user && user.isDemo) {
+      const pass = allCards.find(c => c.id === cleanId);
+      if (!pass) {
+        setScanMessage({ type: 'error', text: 'Pass introuvable ou code invalide.' });
+        return;
+      }
+      
+      const mappedPass = {
+        id: pass.id,
+        client_name: pass.clientName,
+        whatsapp: pass.whatsapp,
+        card_name: pass.cardName,
+        amount: pass.amount,
+        registered_date: pass.registeredDate,
+        expiry_date: pass.expiryDate,
+        status: pass.status,
+        consumed_at: pass.consumedAt
+      };
+      setScannedPassInfo(mappedPass);
+      if (pass.status === 'consumed') {
+        setScanMessage({ 
+          type: 'error', 
+          text: `Ce pass a déjà été consommé le ${pass.consumedAt || 'date inconnue'}.` 
+        });
+      } else if (pass.status === 'active') {
+        setScanMessage({ 
+          type: 'success', 
+          text: 'Pass valide ! Prêt à être consommé.' 
+        });
+      }
+      return;
+    }
+    
+    try {
+      const { data, error } = await supabase
+        .from('client_passes')
+        .select('*')
+        .eq('id', cleanId)
+        .single();
+        
+      if (error || !data) {
+        setScanMessage({ type: 'error', text: 'Pass introuvable ou code invalide.' });
+        return;
+      }
+      
+      setScannedPassInfo(data);
+      if (data.status === 'consumed') {
+        setScanMessage({ 
+          type: 'error', 
+          text: `Ce pass a déjà été consommé le ${data.consumed_at || 'date inconnue'}.` 
+        });
+      } else if (data.status === 'active') {
+        setScanMessage({ 
+          type: 'success', 
+          text: 'Pass valide ! Prêt à être consommé.' 
+        });
+      }
+    } catch (e) {
+      setScanMessage({ type: 'error', text: 'Erreur lors de la vérification du pass.' });
+    }
+  };
+
+  const handleConsumePass = async (cardId: string) => {
+    if (!cardId) return;
+    setConsumeLoading(true);
+    try {
+      const consumedAtStr = new Date().toLocaleString('fr-FR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+      
+      if (user && user.isDemo) {
+        setAllCards(prev => prev.map(c => {
+          if (c.id === cardId) {
+            return {
+              ...c,
+              status: 'consumed',
+              consumedAt: consumedAtStr
+            };
+          }
+          return c;
+        }));
+        
+        toast.success("Séance déduite avec succès (Démo) !");
+        setScanMessage({ 
+          type: 'success', 
+          text: `Pass consommé avec succès le ${consumedAtStr}.` 
+        });
+        
+        if (scannedPassInfo) {
+          setScannedPassInfo({
+            ...scannedPassInfo,
+            status: 'consumed',
+            consumed_at: consumedAtStr
+          });
+        }
+        setConsumeLoading(false);
+        return;
+      }
+      
+      const { error } = await supabase
+        .from('client_passes')
+        .update({
+          status: 'consumed',
+          consumed_at: consumedAtStr
+        })
+        .eq('id', cardId);
+        
+      if (error) throw error;
+      
+      toast.success("Séance déduite avec succès !");
+      setScanMessage({ 
+        type: 'success', 
+        text: `Pass consommé avec succès le ${consumedAtStr}.` 
+      });
+      
+      if (scannedPassInfo) {
+        setScannedPassInfo({
+          ...scannedPassInfo,
+          status: 'consumed',
+          consumed_at: consumedAtStr
+        });
+      }
+      
+      await refreshCards();
+      
+    } catch (e: any) {
+      toast.error(`Erreur: ${e.message}`);
+    } finally {
+      setConsumeLoading(false);
+    }
   };
 
   const getMyCard = () => {
@@ -265,6 +653,7 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
   };
 
   const isAdmin = user.role === 'admin';
+  const isStaff = user.role === 'admin' || user.role === 'manager' || user.role === 'support' || user.role === 'dev';
 
   const scrollToTop = () => {
     const viewport = document.querySelector('[data-radix-scroll-area-viewport]');
@@ -283,10 +672,16 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
           </div>
         </div>
         <div className="flex items-center gap-3">
-          <Sheet open={showNotifications} onOpenChange={setShowNotifications}>
+          {/* Translation toggles removed for phase 1 */}
+
+          <Sheet open={showNotifications} onOpenChange={handleOpenNotifications}>
             <SheetTrigger className="relative w-10 h-10 flex items-center justify-center text-white/40 hover:text-white transition-colors">
               <Bell className="w-5 h-5" />
-              <div className="absolute top-2 right-2 w-2 h-2 bg-brand-gold rounded-full border-2 border-black" />
+              {unreadCount > 0 && (
+                <div className="absolute top-2 right-2 min-w-[16px] h-4 bg-red-500 rounded-full border-2 border-black flex items-center justify-center text-[8px] font-bold text-white px-1">
+                  {unreadCount}
+                </div>
+              )}
             </SheetTrigger>
             <SheetContent side="right" className="bg-[#0A0A0A] border-l border-white/10 backdrop-blur-xl z-[200] max-w-sm w-full p-0 shadow-[-10px_0_40px_rgba(0,0,0,0.8)] flex flex-col">
               <SheetHeader className="p-6 border-b border-white/5">
@@ -295,30 +690,91 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
                   Centre de Notifications
                 </SheetTitle>
               </SheetHeader>
-              <div className="flex-1 overflow-y-auto p-4 space-y-3">
-                <div className="bg-white/5 border border-white/10 p-4 rounded-[4px] flex gap-3">
-                  <div className="w-8 h-8 rounded-[4px] bg-brand-gold/20 flex flex-shrink-0 items-center justify-center">
-                    <Zap className="w-4 h-4 text-brand-gold" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-1">Pass Élite Activé</h4>
-                    <p className="text-[10px] text-white/50 leading-relaxed">Bienvenue sur votre espace ONOA. Votre profil sportif est désormais actif !</p>
-                    <span className="text-[8px] text-brand-gold uppercase tracking-widest mt-2 block font-bold">Il y a 2h</span>
-                  </div>
-                </div>
-                <div className="bg-white/5 border border-white/10 p-4 rounded-[4px] flex gap-3 opacity-70 hover:opacity-100 transition-opacity">
-                  <div className="w-8 h-8 rounded-[4px] bg-brand-gold/10 flex flex-shrink-0 items-center justify-center">
-                    <Calendar className="w-4 h-4 text-brand-gold text-opacity-50" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-1">Nouveau Planning</h4>
-                    <p className="text-[10px] text-white/50 leading-relaxed">Les sessions de la semaine prochaine sont disponibles. Réservez votre place.</p>
-                    <span className="text-[8px] text-white/30 uppercase tracking-widest mt-2 block font-bold">Hier</span>
-                  </div>
-                </div>
+              <div className="flex-1 overflow-y-auto p-4 space-y-3 scrollbar-thin scrollbar-thumb-white/10">
+                {notifications.length === 0 ? (
+                  <p className="text-center text-white/30 text-xs py-10 font-bold uppercase tracking-widest">Aucune notification pour le moment.</p>
+                ) : (
+                  notifications.map(notif => (
+                    <div key={notif.id} className={`border border-white/10 p-4 rounded-[4px] flex gap-3 transition-opacity ${notif.is_read ? 'bg-white/5 opacity-70' : 'bg-brand-gold/5 opacity-100'}`}>
+                      <div className="w-8 h-8 rounded-[4px] bg-brand-gold/20 flex flex-shrink-0 items-center justify-center">
+                        {notif.type === 'alert' ? <Zap className="w-4 h-4 text-brand-gold" /> : <Bell className="w-4 h-4 text-brand-gold text-opacity-50" />}
+                      </div>
+                      <div>
+                        <h4 className="text-xs font-bold text-white uppercase tracking-wider mb-1">{notif.title}</h4>
+                        <p className="text-[10px] text-white/50 leading-relaxed">{notif.message}</p>
+                        <span className="text-[8px] text-brand-gold uppercase tracking-widest mt-2 block font-bold">
+                          {new Date(notif.created_at).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      </div>
+                    </div>
+                  ))
+                )}
                 <div className="text-center p-6 mt-4 border border-dashed border-white/10 rounded-[4px] mx-2">
                   <p className="text-[9px] uppercase tracking-widest text-white/30 font-bold mb-2">Push Notifications</p>
-                  <Button variant="outline" onClick={() => toast.info("Intégration Firebase Cloud Messaging requise pour activer nativement.")} className="text-[8px] h-8 bg-transparent border-brand-gold/30 text-brand-gold hover:bg-brand-gold hover:text-black uppercase tracking-widest">Activer les alertes</Button>
+                  
+                  {needsPwaInstall ? (
+                    <div className="bg-brand-gold/10 border border-brand-gold/30 p-3 rounded-lg text-left">
+                      <p className="text-[10px] text-brand-gold font-bold mb-2 uppercase tracking-widest">⚠️ Action Requise (iOS)</p>
+                      <p className="text-[9px] text-white/70 leading-relaxed mb-2">Pour recevoir les alertes sur votre iPhone, vous devez d'abord installer l'application.</p>
+                      <ol className="text-[9px] text-white/50 list-decimal pl-4 space-y-1">
+                        <li>Appuyez sur l'icône de partage en bas (carré avec la flèche)</li>
+                        <li>Faites défiler et choisissez "Sur l'écran d'accueil"</li>
+                        <li>Ouvrez l'application depuis votre écran d'accueil</li>
+                      </ol>
+                    </div>
+                  ) : !pushSupported ? (
+                    <p className="text-[8px] text-white/20 uppercase tracking-widest">Non supporté sur ce navigateur</p>
+                  ) : pushEnabled ? (
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-center gap-2 text-green-400">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span className="text-[9px] font-bold uppercase tracking-widest">Alertes activées</span>
+                      </div>
+                      <Button
+                        variant="outline"
+                        disabled={pushLoading}
+                        onClick={async () => {
+                          setPushLoading(true);
+                          const ok = await unsubscribeFromPush();
+                          if (ok) {
+                            setPushEnabled(false);
+                            toast.success("Notifications push désactivées.");
+                          } else {
+                            toast.error("Impossible de désactiver les notifications.");
+                          }
+                          setPushLoading(false);
+                        }}
+                        className="text-[8px] h-8 bg-transparent border-white/10 text-white/50 hover:bg-red-500/10 hover:text-red-400 hover:border-red-500/30 uppercase tracking-widest"
+                      >
+                        {pushLoading ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : null}
+                        Désactiver
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      disabled={pushLoading}
+                      onClick={async () => {
+                        setPushLoading(true);
+                        const ok = await subscribeToPush();
+                        if (ok) {
+                          setPushEnabled(true);
+                          toast.success("Notifications push activées ! 🔔");
+                        } else {
+                          if (getPushPermission() === 'denied') {
+                            toast.error("Vous avez bloqué les notifications. Autorisez-les dans les paramètres de votre navigateur.");
+                          } else {
+                            toast.error("Impossible d'activer les notifications push.");
+                          }
+                        }
+                        setPushLoading(false);
+                      }}
+                      className="text-[8px] h-8 bg-transparent border-brand-gold/30 text-brand-gold hover:bg-brand-gold hover:text-black uppercase tracking-widest"
+                    >
+                      {pushLoading ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Bell className="w-3 h-3 mr-1" />}
+                      Activer les alertes
+                    </Button>
+                  )}
                 </div>
               </div>
             </SheetContent>
@@ -342,7 +798,7 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
                   </div>
                   <div>
                     <p className="text-white font-bold text-sm leading-tight">{user.fullName}</p>
-                    <p className="text-brand-gold text-[10px] uppercase tracking-widest mt-0.5">{user.role}</p>
+                    <p className="text-brand-gold text-[10px] uppercase tracking-widest mt-0.5">{getRoleLabel(user.role)}</p>
                   </div>
                 </div>
                 
@@ -379,8 +835,8 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
         </div>
       </header>
 
-        <div className="flex-1 px-4 sm:px-8 no-scrollbar overflow-y-auto w-full relative">
-        <div className="max-w-4xl mx-auto space-y-12 pb-40 pt-4 overflow-x-hidden">
+        <div className={`flex-1 no-scrollbar overflow-y-auto w-full relative ${['config', 'cms', 'clients', 'scanner'].includes(activeTab) ? 'px-0 sm:px-0' : 'px-4 sm:px-8'}`}>
+        <div className={`mx-auto pb-40 overflow-x-hidden ${['config', 'cms', 'clients', 'scanner'].includes(activeTab) ? 'w-full pt-0 space-y-0' : 'max-w-4xl pt-4 space-y-12'}`}>
           
           {activeTab === 'home' && (
             <>
@@ -403,7 +859,7 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
                   <div className="text-[10px] uppercase tracking-[0.2em] opacity-40">Profil Élite</div>
                   <div className="flex items-center justify-end gap-2 text-brand-gold mt-1">
                      <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse shadow-[0_0_10px_rgb(34,197,94)]" />
-                     <span className="text-xs font-black uppercase tracking-widest">{user.role}</span>
+                     <span className="text-xs font-black uppercase tracking-widest">{getRoleLabel(user.role)}</span>
                   </div>
                 </div>
               </section>
@@ -415,14 +871,14 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
                     <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-brand-gold">Portail Assistance</h2>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <Card className="bg-brand-dark-gray border-brand-border p-8 rounded-3xl hover:border-brand-gold/30 transition-all cursor-pointer group glass">
+                    <Card onClick={() => window.open(`https://wa.me/${config.whatsappContact || '2250101352836'}?text=${encodeURIComponent("Assistance technique ONOA requise.")}`, '_blank')} className="bg-brand-dark-gray border-brand-border p-8 rounded-3xl hover:border-brand-gold/30 transition-all cursor-pointer group glass">
                       <div className="w-12 h-12 rounded-2xl bg-black border border-brand-border flex items-center justify-center group-hover:border-brand-gold/30 transition-all mb-4">
                         <MessageCircle className="w-6 h-6 text-brand-gold" />
                       </div>
-                      <h3 className="text-xl font-black text-white uppercase tracking-tight">Contact Technique</h3>
-                      <p className="text-[10px] uppercase opacity-40 font-bold mt-2 leading-relaxed">Signaler un problème ou demander une intervention</p>
+                      <h3 className="text-xl font-black text-white uppercase tracking-tight">{getContent('dashboard.support.btn', 'Contact Technique')}</h3>
+                      <p className="text-[10px] uppercase opacity-40 font-bold mt-2 leading-relaxed">{getContent('dashboard.support.desc', 'Signaler un problème ou demander une intervention')}</p>
                     </Card>
-                    <Card className="bg-brand-dark-gray border-brand-border p-8 rounded-3xl hover:border-brand-gold/30 transition-all cursor-pointer group glass">
+                    <Card onClick={() => setShowFAQModal(true)} className="bg-brand-dark-gray border-brand-border p-8 rounded-3xl hover:border-brand-gold/30 transition-all cursor-pointer group glass">
                       <div className="w-12 h-12 rounded-2xl bg-black border border-brand-border flex items-center justify-center group-hover:border-brand-gold/30 transition-all mb-4">
                         <ClipboardList className="w-6 h-6 text-brand-gold" />
                       </div>
@@ -446,204 +902,17 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
                         <TrendingUp className="w-5 h-5 text-brand-gold opacity-50 group-hover:opacity-100 transition-opacity" />
                         <Badge className="bg-green-500/10 text-green-500 border-none text-[8px]">+12.5%</Badge>
                       </div>
-                      <p className="text-4xl font-black text-white">42</p>
+                      <p className="text-4xl font-black text-white">{leadsCount}</p>
                       <p className="text-[9px] uppercase tracking-[0.2em] opacity-40 font-bold mt-1">Leads Aujourd'hui</p>
                     </Card>
                     <Card className="bg-brand-dark-gray border-brand-border p-6 rounded-3xl hover:border-brand-gold/30 transition-all group">
                       <div className="flex justify-between items-start mb-4">
                         <Zap className="w-5 h-5 text-brand-gold opacity-50 group-hover:opacity-100 transition-opacity" />
-                        <Badge className="bg-brand-gold/10 text-brand-gold border-none text-[8px]">Top</Badge>
+                        <Badge className="bg-brand-gold/10 text-brand-gold border-none text-[8px]">Live</Badge>
                       </div>
-                      <p className="text-4xl font-black text-brand-gold">85%</p>
-                      <p className="text-[9px] uppercase tracking-[0.2em] opacity-40 font-bold mt-1">Taux Conversion</p>
+                      <p className="text-4xl font-black text-brand-gold">{sessionsCount}</p>
+                      <p className="text-[9px] uppercase tracking-[0.2em] opacity-40 font-bold mt-1">Sessions Chat Aujourd'hui</p>
                     </Card>
-                  </div>
-                </section>
-              )}
-
-              {/* ONOA QR Code Scan & Control Scanner Module for Staff (Admin, Manager, Support, Dev) */}
-              {(user.role === 'support' || user.role === 'admin' || user.role === 'manager' || user.role === 'dev') && (
-                <section className="space-y-6">
-                  <div className="flex items-center justify-between px-1">
-                    <div className="flex items-center gap-2">
-                      <QrCode className="w-5 h-5 text-brand-gold animate-pulse" />
-                      <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-brand-gold">TERMINAL DE CONTROLE & VALIDATION</h2>
-                    </div>
-                    <Badge variant="outline" className="text-[8px] border-brand-gold/30 text-brand-gold bg-brand-gold/10 uppercase tracking-widest font-bold">SCANNER ACTIF</Badge>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-6 bg-brand-dark-gray/30 p-6 rounded-[32px] border border-white/5">
-                    {/* Viewfinder Column */}
-                    <div className="md:col-span-5 bg-brand-dark-gray border border-brand-border rounded-[24px] p-5 flex flex-col justify-between min-h-[280px]">
-                      <div className="space-y-1 text-left">
-                        <span className="text-[8px] uppercase tracking-widest opacity-50 font-bold text-white">Analyseur de flux vidéo</span>
-                        <h4 className="text-xs font-black text-white uppercase tracking-tight">Viseur Virtuel</h4>
-                      </div>
-
-                      <div className="w-40 h-40 mx-auto my-4 border border-brand-gold/30 rounded-2xl relative flex items-center justify-center overflow-hidden bg-black/60 shadow-[inset_0_0_20px_rgba(199,162,124,0.15)]">
-                        <div className="absolute top-0 left-0 right-0 h-[2px] bg-brand-gold shadow-[0_0_8px_#C7A27C] animate-[bounce_2.5s_infinite]" />
-                        <div className="absolute top-2 left-2 w-3 h-3 border-t-2 border-l-2 border-brand-gold" />
-                        <div className="absolute top-2 right-2 w-3 h-3 border-t-2 border-r-2 border-brand-gold" />
-                        <div className="absolute bottom-2 left-2 w-3 h-3 border-b-2 border-l-2 border-brand-gold" />
-                        <div className="absolute bottom-2 right-2 w-3 h-3 border-b-2 border-r-2 border-brand-gold" />
-
-                        {simulatedScannerActive ? (
-                          <div className="text-center z-10 animate-pulse space-y-1">
-                            <RefreshCw className="w-6 h-6 text-brand-gold mx-auto animate-spin" />
-                            <p className="text-[8px] uppercase tracking-widest text-brand-gold font-bold">Lecture en cours...</p>
-                          </div>
-                        ) : (
-                          <div className="text-center z-10 space-y-1 px-4">
-                            <QrCode className="w-8 h-8 text-white/20 mx-auto" />
-                            <p className="text-[8px] uppercase tracking-widest text-white/40 font-bold">Sélectionnez pour simuler</p>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="space-y-4">
-                        <div className="space-y-1 text-left">
-                          <label className="text-[8px] uppercase tracking-widest opacity-60 ml-1 font-bold text-white">Simuler le scan d'un client :</label>
-                          <div className="relative">
-                            <select
-                              value={selectedScannerCardId}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setSelectedScannerCardId(val);
-                                if (val) {
-                                  setSimulatedScannerActive(true);
-                                  setScanMessage({ type: '', text: '' });
-                                  setTimeout(() => {
-                                    setSimulatedScannerActive(false);
-                                    const card = allCards.find(c => c.id === val);
-                                    if (card) {
-                                      setScannedCardId(card.id);
-                                      setScanMessage({ type: 'success', text: `Carte de ${card.clientName} décodée !` });
-                                    } else {
-                                      setScanMessage({ type: 'error', text: 'Carte invalide' });
-                                    }
-                                  }, 800);
-                                } else {
-                                  setScannedCardId('');
-                                }
-                              }}
-                              className="w-full h-11 px-3 appearance-none bg-black border border-white/10 rounded-xl text-xs font-bold text-white focus:outline-none focus:border-brand-gold"
-                            >
-                              <option value="">-- Choisir un client --</option>
-                              {allCards.map(c => (
-                                <option key={c.id} value={c.id} className="bg-brand-dark-gray text-white">
-                                  {c.clientName} ({c.id.replace('ONOA-CARD-', '')}) - {c.status === 'consumed' ? '🔴 Consommé' : '🟢 ACTIF'}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Results Column */}
-                    <div className="md:col-span-7 bg-brand-dark-gray border border-brand-border rounded-[24px] p-5 flex flex-col justify-between min-h-[280px]">
-                      <div className="space-y-4">
-                        <div className="flex justify-between items-center border-b border-white/5 pb-2">
-                          <h4 className="text-xs font-black text-white uppercase tracking-tight">Fiche d'Entrée Accompagnatrice</h4>
-                        </div>
-
-                        {scanMessage.text && (
-                          <div className={`p-2.5 rounded-xl border text-[10px] uppercase font-bold text-center ${scanMessage.type === 'success' ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' : 'bg-red-500/10 border-red-500/20 text-red-400'}`}>
-                            {scanMessage.text}
-                          </div>
-                        )}
-
-                        {scannedCardId ? (() => {
-                          const card = allCards.find(c => c.id === scannedCardId);
-                          if (!card) return <div className="text-center py-6 text-xs text-white/30">Sélectionnez une carte</div>;
-
-                          return (
-                            <div className="space-y-3">
-                              <div className="bg-black/30 p-3 rounded-xl border border-white/5 text-left space-y-1">
-                                <span className="text-[8px] uppercase tracking-widest text-brand-gold font-bold">CLIENT</span>
-                                <h5 className="text-sm font-bold text-white uppercase">{card.clientName}</h5>
-                                <div className="text-[9px] uppercase tracking-wider text-white/40 block font-mono">Whatsapp: {card.whatsapp}</div>
-                              </div>
-
-                              <div className="grid grid-cols-2 gap-2">
-                                <div className="bg-black/20 p-2.5 rounded-xl border border-white/5 text-left">
-                                  <span className="text-[8px] uppercase tracking-wider text-white/40 block font-bold">Validation</span>
-                                  {card.status === 'consumed' ? (
-                                    <span className="text-[10px] font-black text-red-500 block">UTILISÉ / COMPLÉTÉ</span>
-                                  ) : (
-                                    <span className="text-[10px] font-black text-emerald-400 block animate-pulse">DISPONIBLE</span>
-                                  )}
-                                </div>
-                                <div className="bg-black/20 p-2.5 rounded-xl border border-white/5 text-left font-mono">
-                                  <span className="text-[8px] uppercase tracking-wider text-white/40 block font-bold">Expiration</span>
-                                  <span className="text-[10px] font-extrabold text-brand-gold block">{card.expiryDate}</span>
-                                </div>
-                              </div>
-
-                              {card.consumedAt && (
-                                <div className="p-2 bg-red-950/20 text-red-400 border border-red-500/10 rounded-xl text-center text-[9px] font-bold uppercase tracking-wider font-mono">
-                                  Consommé le {card.consumedAt}
-                                </div>
-                              )}
-
-                              <div className="pt-2 flex flex-col sm:flex-row gap-2">
-                                {card.status === 'active' ? (
-                                  <Button 
-                                    onClick={() => {
-                                      const updated = allCards.map(c => c.id === card.id ? { ...c, status: 'consumed' as const, consumedAt: new Date().toLocaleString('fr-FR') } : c);
-                                      saveClientCards(updated);
-                                      setAllCards(updated);
-                                      setScanMessage({ type: 'success', text: `Séance consommée et validée !` });
-                                    }}
-                                    className="flex-1 h-11 bg-emerald-600 hover:bg-emerald-500 text-white font-bold uppercase tracking-widest text-[9px] rounded-xl transition-all"
-                                  >
-                                    Enregistrer Validation
-                                  </Button>
-                                ) : (
-                                  <Button 
-                                    onClick={() => {
-                                      const updated = allCards.map(c => c.id === card.id ? { ...c, status: 'active' as const, consumedAt: undefined } : c);
-                                      saveClientCards(updated);
-                                      setAllCards(updated);
-                                      setScanMessage({ type: 'success', text: `Ticket réactivé !` });
-                                    }}
-                                    className="flex-1 h-11 bg-brand-dark-gray hover:bg-white/10 text-brand-gold border border-brand-gold/30 font-bold uppercase tracking-widest text-[9px] rounded-xl transition-all"
-                                  >
-                                    Réactiver le Ticket
-                                  </Button>
-                                )}
-
-                                <Button 
-                                  variant="destructive"
-                                  onClick={() => {
-                                    if(confirm(`Voulez-vous supprimer ce ticket ONOA ?`)) {
-                                      const updated = allCards.filter(c => c.id !== card.id);
-                                      saveClientCards(updated);
-                                      setAllCards(updated);
-                                      setScannedCardId('');
-                                      setSelectedScannerCardId('');
-                                      setScanMessage({ type: 'success', text: `Ticket archivé/supprimé.` });
-                                    }
-                                  }}
-                                  className="h-11 bg-red-950 hover:bg-red-900 text-red-400 px-3 rounded-xl"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </Button>
-                              </div>
-                            </div>
-                          );
-                        })() : (
-                          <div className="flex flex-col items-center justify-center py-8 opacity-25 gap-2 border border-dashed border-white/10 rounded-2xl">
-                            <QrCode className="w-10 h-10 text-white" />
-                            <p className="text-[9px] uppercase tracking-wider font-bold">Aucune carte lue</p>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="text-[8px] text-white/30 tracking-widest uppercase font-mono text-left pt-2 border-t border-white/5">
-                        Module Validateur ONOA • Côte d'Ivoire
-                      </div>
-                    </div>
                   </div>
                 </section>
               )}
@@ -876,7 +1145,7 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
               <div className="w-16 h-16 bg-white/5 rounded-full flex items-center justify-center mb-4 border border-white/10">
                 <Calendar className="w-8 h-8 text-brand-gold" />
               </div>
-              <h2 className="text-2xl font-black uppercase tracking-widest text-white">Plannings & Réservations</h2>
+              <h2 className="text-2xl font-black uppercase tracking-widest text-white">{getContent('dashboard.planning.title', 'Plannings & Réservations')}</h2>
               <p className="text-[10px] sm:text-xs text-white/40 uppercase tracking-[0.2em] font-bold max-w-sm">Le planning interactif des sessions sera bientôt disponible ici.</p>
               <Button onClick={() => setActiveTab('home')} variant="outline" className="mt-8 bg-transparent text-brand-gold border-brand-gold/30 hover:bg-brand-gold hover:text-black uppercase tracking-widest text-xs font-bold rounded-xl h-12 px-8">Retour</Button>
             </motion.section>
@@ -890,7 +1159,7 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
               <div className="w-16 h-16 bg-white/5 rounded-full flex items-center justify-center mb-4 border border-white/10">
                 <Target className="w-8 h-8 text-brand-gold" />
               </div>
-              <h2 className="text-2xl font-black uppercase tracking-widest text-white">Mes Objectifs</h2>
+              <h2 className="text-2xl font-black uppercase tracking-widest text-white">{getContent('dashboard.goals.title', 'Mes Objectifs')}</h2>
               <p className="text-[10px] sm:text-xs text-white/40 uppercase tracking-[0.2em] font-bold max-w-sm">Suivi personnalisé et recommandations de programmes en cours de finalisation.</p>
               <Button onClick={() => setActiveTab('home')} variant="outline" className="mt-8 bg-transparent text-brand-gold border-brand-gold/30 hover:bg-brand-gold hover:text-black uppercase tracking-widest text-xs font-bold rounded-xl h-12 px-8">Retour</Button>
             </motion.section>
@@ -1156,18 +1425,367 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
             </motion.section>
           )}
 
-          {activeTab === 'admin' && isAdmin && (
-            <motion.section 
-              initial="hidden" animate="show" variants={containerVariants}
-              className="space-y-4"
-            >
-              <div className="flex items-center gap-2 mb-6">
-                <ShieldCheck className="w-5 h-5 text-brand-gold" />
-                <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-brand-gold">Administration System</h2>
+          
+          {/* ONOA QR Code Scan & Control Scanner Module for Staff (Admin, Manager, Support, Dev) */}
+          {activeTab === 'scanner' && isStaff && (
+            <div className="w-full max-w-4xl mx-auto px-4">
+              {/* Horizontal Tabs to switch between Terminal and Scanner */}
+              <div className="flex gap-2 p-1 bg-black/40 rounded-xl border border-white/5 mb-6">
+                <button
+                  onClick={() => setActiveScannerView('terminal')}
+                  className={`flex-1 py-3 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 ${
+                    activeScannerView === 'terminal' ? 'bg-brand-gold text-black shadow-[0_0_20px_rgba(199,162,124,0.3)]' : 'text-white/40 hover:text-white'
+                  }`}
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  Terminal WhatsApp
+                </button>
+                <button
+                  onClick={() => setActiveScannerView('scanner')}
+                  className={`flex-1 py-3 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 ${
+                    activeScannerView === 'scanner' ? 'bg-brand-gold text-black shadow-[0_0_20px_rgba(199,162,124,0.3)]' : 'text-white/40 hover:text-white'
+                  }`}
+                >
+                  <QrCode className="w-4 h-4" />
+                  Scanner & Valider
+                </button>
               </div>
-              <AdminPanel config={config} onUpdate={onUpdateConfig} />
+
+              {activeScannerView === 'terminal' ? (
+                <div className="w-full">
+                  <WhatsAppTerminal user={user} />
+                </div>
+              ) : (
+                <div className="w-full space-y-6">
+                  <Card className="bg-brand-dark-gray/30 border-white/5 rounded-[24px] overflow-hidden glass p-6">
+                  <div className="flex items-center justify-between mb-4 border-b border-white/5 pb-4">
+                    <div className="flex items-center gap-2">
+                      <QrCode className="w-5 h-5 text-brand-gold" />
+                      <div>
+                        <h3 className="text-sm font-black uppercase tracking-wider text-white">Scanner & Validation de Pass</h3>
+                        <p className="text-[9px] text-white/40 uppercase tracking-widest">Vérification et déduction en temps réel</p>
+                      </div>
+                    </div>
+                    <div className="group relative">
+                      <Info className="w-5 h-5 text-brand-gold/60 hover:text-brand-gold cursor-pointer transition-colors" />
+                      <div className="absolute right-0 top-full mt-2 w-64 bg-black border border-brand-gold/30 rounded-xl p-3 shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50">
+                        <p className="text-[10px] text-white/80 leading-relaxed">
+                          Utilisez ce scanner pour lire le QR Code d'un membre (ou saisissez manuellement son UID). Cliquez sur <strong className="text-emerald-400">Déduire 1 Séance</strong> pour valider sa venue.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Mode Selector */}
+                  <div className="flex gap-2 p-1 bg-black/40 rounded-xl border border-white/5 mb-6">
+                    <button
+                      onClick={() => {
+                        setActiveScannerTab('manual');
+                        stopCamera();
+                      }}
+                      className={`flex-1 py-2 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                        activeScannerTab === 'manual' ? 'bg-brand-gold text-black' : 'text-white/40 hover:text-white'
+                      }`}
+                    >
+                      Saisie Manuelle
+                    </button>
+                    <button
+                      onClick={() => {
+                        setActiveScannerTab('camera');
+                        startCamera();
+                      }}
+                      className={`flex-1 py-2 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                        activeScannerTab === 'camera' ? 'bg-brand-gold text-black' : 'text-white/40 hover:text-white'
+                      }`}
+                    >
+                      Caméra Temps Réel
+                    </button>
+                  </div>
+
+                  {/* Scanner Content */}
+                  <div className="space-y-6">
+                    {activeScannerTab === 'camera' ? (
+                      <div className="flex flex-col items-center gap-4">
+                        <div className="relative w-full max-w-[280px] aspect-square bg-black rounded-2xl overflow-hidden border border-brand-gold/30 shadow-2xl flex items-center justify-center">
+                          {cameraActive ? (
+                            <>
+                              <video ref={videoRef} autoPlay playsInline className="w-full h-full object-cover" />
+                              {/* Overlay Laser Scan Effect */}
+                              <div className="absolute inset-x-0 h-0.5 bg-red-500 shadow-[0_0_10px_#ef4444]" style={{
+                                animation: 'scan 2s linear infinite'
+                              }} />
+                              <style>{`
+                                @keyframes scan {
+                                  0%, 100% { top: 0%; }
+                                  50% { top: 100%; }
+                                }
+                              `}</style>
+                            </>
+                          ) : (
+                            <div className="text-center p-6 space-y-3">
+                              <Loader2 className="w-8 h-8 text-brand-gold animate-spin mx-auto" />
+                              <p className="text-[10px] text-white/40 uppercase tracking-widest font-bold">Initialisation caméra...</p>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Scanner simulator options for testing */}
+                        <div className="w-full space-y-2 border-t border-white/5 pt-4">
+                          <Label className="text-[9px] uppercase tracking-widest text-white/40 font-bold ml-1">Détecter un client (Simulation)</Label>
+                          <select
+                            onChange={(e) => {
+                              if (e.target.value) {
+                                handleScanCard(e.target.value);
+                              }
+                            }}
+                            className="w-full h-11 bg-black/60 border border-white/10 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-brand-gold"
+                          >
+                            <option value="">-- Choisir un client à simuler --</option>
+                            {allCards.map(c => (
+                              <option key={c.id} value={c.id} className="bg-brand-dark-gray text-white">
+                                {c.clientName} ({c.id.slice(-6)}) - {c.status === 'active' ? 'Actif' : 'Épuisé'}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        <div className="space-y-2">
+                          <Label className="text-[9px] uppercase tracking-widest text-white/40 font-bold ml-1">Numéro de carte / UID du pass</Label>
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              placeholder="ex: ONOA-CARD-0172501137"
+                              value={manualCardId}
+                              onChange={(e) => setManualCardId(e.target.value)}
+                              className="flex-1 h-11 bg-black/60 border border-white/10 rounded-xl px-4 text-xs text-white focus:outline-none focus:border-brand-gold font-mono"
+                            />
+                            <Button 
+                              onClick={() => handleScanCard(manualCardId)}
+                              className="h-11 px-6 bg-brand-gold hover:bg-white text-black font-black uppercase tracking-widest text-xs rounded-xl"
+                            >
+                              Valider
+                            </Button>
+                          </div>
+                        </div>
+
+                        {/* Select from list in manual mode */}
+                        <div className="space-y-2 border-t border-white/5 pt-4">
+                          <Label className="text-[9px] uppercase tracking-widest text-white/40 font-bold ml-1">Ou sélectionner dans la liste</Label>
+                          <select
+                            onChange={(e) => {
+                              if (e.target.value) {
+                                setManualCardId(e.target.value);
+                                handleScanCard(e.target.value);
+                              }
+                            }}
+                            className="w-full h-11 bg-black/60 border border-white/10 rounded-xl px-3 text-xs text-white focus:outline-none focus:border-brand-gold"
+                          >
+                            <option value="">-- Choisir un pass existant --</option>
+                            {allCards.map(c => (
+                              <option key={c.id} value={c.id} className="bg-brand-dark-gray text-white">
+                                {c.clientName} ({c.id}) - {c.status === 'active' ? 'Actif' : 'Épuisé'}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Scan Result Feedback Panel */}
+                    {scannedCardId && (
+                      <div className="border-t border-white/5 pt-4 space-y-4">
+                        <div className="text-[10px] uppercase tracking-widest text-brand-gold font-black">Résultat de l'analyse</div>
+
+                        {scanMessage.text && (
+                          <div className={`p-4 rounded-xl text-xs font-bold border ${
+                            scanMessage.type === 'success' 
+                              ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' 
+                              : 'bg-red-500/10 border-red-500/20 text-red-400'
+                          }`}>
+                            {scanMessage.text}
+                          </div>
+                        )}
+
+                        {scannedPassInfo && (
+                          <div className="bg-black/40 border border-white/5 p-4 rounded-2xl space-y-3">
+                            <div className="flex justify-between items-start">
+                              <div>
+                                <h4 className="text-xs font-bold text-white">{scannedPassInfo.client_name}</h4>
+                                <p className="text-[9px] text-white/40 font-mono mt-0.5">+{scannedPassInfo.whatsapp}</p>
+                              </div>
+                              <Badge className={
+                                scannedPassInfo.status === 'active' 
+                                  ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 uppercase font-black text-[8px] py-1' 
+                                  : 'bg-red-500/10 text-red-400 border border-red-500/20 uppercase font-black text-[8px] py-1'
+                              }>
+                                {scannedPassInfo.status === 'active' ? 'Pass Actif' : 'Consommé'}
+                              </Badge>
+                            </div>
+
+                            <div className="text-[10px] space-y-1 text-white/70">
+                              <div><span className="opacity-40 uppercase font-bold text-[8px]">Type :</span> {scannedPassInfo.card_name}</div>
+                              <div><span className="opacity-40 uppercase font-bold text-[8px]">Enregistré :</span> {scannedPassInfo.registered_date}</div>
+                              <div><span className="opacity-40 uppercase font-bold text-[8px]">Expiration :</span> {scannedPassInfo.expiry_date}</div>
+                              {scannedPassInfo.consumed_at && (
+                                <div><span className="opacity-40 uppercase font-bold text-[8px] text-red-400">Consommé le :</span> {scannedPassInfo.consumed_at}</div>
+                              )}
+                              <div className="text-[9px] text-white/30 font-mono pt-1">UID: {scannedPassInfo.id}</div>
+                            </div>
+
+                            {/* Consumption Action Button */}
+                            {scannedPassInfo.status === 'active' && (
+                              <Button
+                                disabled={consumeLoading}
+                                onClick={() => handleConsumePass(scannedPassInfo.id)}
+                                className="w-full h-12 mt-2 bg-emerald-500 hover:bg-emerald-400 text-black font-black uppercase tracking-widest text-xs rounded-xl shadow-lg flex items-center justify-center gap-2"
+                              >
+                                {consumeLoading ? (
+                                  <Loader2 className="w-4 h-4 animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="w-4 h-4" />
+                                )}
+                                Déduire 1 Séance
+                              </Button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </Card>
+              </div>
+            )}
+          </div>
+        )}
+
+              
+          {activeTab === 'clients' && isStaff && (
+            <motion.section 
+              initial="hidden" animate="show"
+              className="space-y-6 flex flex-col items-center justify-center py-10"
+            >
+              <ClientsManager />
             </motion.section>
           )}
+
+          {activeTab === 'cms' && isStaff && (
+            <motion.section initial="hidden" animate="show" className="space-y-6">
+              <div className="flex items-center gap-2 mb-2">
+                <Layout className="w-5 h-5 text-brand-gold" />
+                <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-brand-gold">GESTION DES CONTENUS (CMS)</h2>
+              </div>
+              <SiteCustomizer userRole={user.role} siteContent={siteContent} userFullName={user.fullName} />
+            </motion.section>
+          )}
+
+          {activeTab === 'config' && isStaff && (
+            user.role === 'support' ? (
+              <motion.section 
+                initial="hidden" animate="show" variants={containerVariants}
+                className="space-y-8 flex flex-col items-center justify-center py-6 text-center max-w-lg mx-auto"
+              >
+                {/* Profile Avatar & Title */}
+                <div className="flex flex-col items-center">
+                  <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-brand-gold to-yellow-600 flex items-center justify-center shadow-[0_0_50px_rgba(199,162,124,0.3)] border-2 border-brand-gold relative group overflow-hidden">
+                    <div className="absolute inset-0 bg-black/15 group-hover:bg-transparent transition-colors" />
+                    <User className="w-12 h-12 text-black relative z-10" />
+                    <div className="absolute bottom-0 inset-x-0 bg-black/60 py-1 text-[8px] uppercase tracking-widest text-brand-gold font-bold">
+                      ID: {user.whatsapp ? user.whatsapp.slice(-4) : "ONOA"}
+                    </div>
+                  </div>
+                  <h2 className="text-2xl font-black uppercase tracking-widest text-white mt-4">{user.fullName}</h2>
+                  <div className="flex items-center gap-2 mt-1">
+                    <Badge className="bg-brand-gold/10 text-brand-gold border border-brand-gold/30 font-black text-[9px] uppercase tracking-[0.2em] px-3 py-1">
+                      {getRoleLabel(user.role)}
+                    </Badge>
+                  </div>
+                </div>
+
+                {/* Coordinates Section */}
+                <div className="w-full bg-[#0d0d0d] border border-white/5 rounded-3xl p-6 text-left space-y-4 shadow-xl">
+                  <div className="flex justify-between items-center border-b border-white/5 pb-3">
+                    <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-brand-gold font-bold">Coordonnées personnelles</h3>
+                    {!isEditingProfile ? (
+                      <Button variant="ghost" size="sm" onClick={() => setIsEditingProfile(true)} className="h-6 text-[8px] bg-white/5 hover:bg-brand-gold hover:text-black uppercase tracking-wider">Modifier</Button>
+                    ) : (
+                      <Button variant="ghost" size="sm" onClick={() => {
+                          setIsEditingProfile(false);
+                          const updatedUser = { 
+                            ...user, 
+                            email: editedEmail, 
+                            secondaryWhatsapp: editedSecondaryWhatsapp, 
+                            gender: editedGender as any, 
+                            age: editedAge 
+                          };
+                          if (onUpdateUser) onUpdateUser(updatedUser);
+                          toast.success("Profil mis à jour");
+                      }} className="h-6 text-[8px] bg-brand-gold text-black hover:bg-white uppercase tracking-wider">Enregistrer</Button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 gap-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-xl bg-brand-gold/10 border border-brand-gold/20 flex items-center justify-center text-brand-gold">
+                        <MessageCircle className="w-4 h-4 text-[#25D366]" />
+                      </div>
+                      <div>
+                        <p className="text-[9px] uppercase tracking-widest text-white/40 font-bold">Contact WhatsApp</p>
+                        <p className="text-sm font-black text-white mt-0.5 opacity-50">{user.whatsapp || "Non configuré"}</p>
+                      </div>
+                    </div>
+                    
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-white/60">
+                        <MessageCircle className="w-4 h-4 text-white" />
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-[9px] uppercase tracking-widest text-white/40 font-bold">WhatsApp Secondaire</p>
+                        {isEditingProfile ? (
+                           <input 
+                              type="tel"
+                              className="bg-black border border-brand-gold/50 rounded-lg text-sm text-white px-3 py-1 w-full mt-1 focus:outline-none focus:border-brand-gold" 
+                              value={editedSecondaryWhatsapp} 
+                              onChange={(e) => setEditedSecondaryWhatsapp(e.target.value)} 
+                           />
+                        ) : (
+                           <p className="text-sm font-bold text-white mt-0.5">{user.secondaryWhatsapp || "Non renseigné"}</p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-white/60">
+                        <User className="w-4 h-4 text-white" />
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-[9px] uppercase tracking-widest text-white/40 font-bold">Email</p>
+                        {isEditingProfile ? (
+                           <input 
+                              type="email"
+                              className="bg-black border border-brand-gold/50 rounded-lg text-sm text-white px-3 py-1 w-full mt-1 focus:outline-none focus:border-brand-gold" 
+                              value={editedEmail} 
+                              onChange={(e) => setEditedEmail(e.target.value)} 
+                           />
+                        ) : (
+                           <p className="text-sm font-bold text-white mt-0.5">{user.email || "Non renseigné"}</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </motion.section>
+            ) : (
+              <motion.section initial="hidden" animate="show" className="space-y-6">
+                {isAdmin ? (
+                  <div className="w-full">
+                    <AdminPanel config={config} onUpdate={onUpdateConfig} />
+                  </div>
+                ) : null}
+              </motion.section>
+            )
+          )}
+
 
         </div>
       </div>
@@ -1175,43 +1793,71 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
       {/* Navigation Dock */}
       <div className="fixed bottom-8 left-0 right-0 z-50 flex justify-center px-4 pointer-events-none">
         <nav className="glass py-4 px-8 sm:px-10 rounded-[100px] flex items-center gap-8 sm:gap-12 shadow-[0_20px_50px_rgba(0,0,0,0.5)] border border-white/5 ring-1 ring-white/10 pointer-events-auto">
-           <button 
-             onClick={() => { setActiveTab('home'); scrollToTop(); }}
-             className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'home' ? 'text-brand-gold scale-110' : 'text-white/30 hover:text-white'}`}
-           >
-            <TrendingUp className="w-6 h-6" />
-            <span className="text-[8px] uppercase font-black tracking-widest">Dash</span>
-           </button>
-           <button 
-             onClick={() => setActiveTab('planning')}
-             className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'planning' ? 'text-brand-gold scale-110' : 'text-white/30 hover:text-white'}`}
-           >
-            <Calendar className="w-6 h-6" />
-            <span className="text-[8px] uppercase font-black tracking-widest">Plan</span>
-           </button>
-           <button 
-             onClick={() => setActiveTab('goals')}
-             className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'goals' ? 'text-brand-gold scale-110' : 'text-white/30 hover:text-white'}`}
-           >
-            <Target className="w-6 h-6" />
-            <span className="text-[8px] uppercase font-black tracking-widest">Focus</span>
-           </button>
-           <button 
-             onClick={() => setActiveTab('profile')}
-             className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'profile' ? 'text-brand-gold scale-110' : 'text-white/30 hover:text-white'}`}
-           >
-            <User className="w-6 h-6" />
-            <span className="text-[8px] uppercase font-black tracking-widest">Moi</span>
-           </button>
-           {isAdmin && (
+          {!isStaff ? (
+            <>
              <button 
-               onClick={() => setActiveTab('admin')}
-               className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'admin' ? 'text-brand-gold scale-110' : 'text-white/30 hover:text-white'}`}
+               onClick={() => { setActiveTab('home'); scrollToTop(); }}
+               className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'home' ? 'text-brand-gold scale-110' : 'text-white/30 hover:text-white'}`}
+             >
+              <TrendingUp className="w-6 h-6" />
+              <span className="text-[8px] uppercase font-black tracking-widest">Dash</span>
+             </button>
+             <button 
+               onClick={() => setActiveTab('planning')}
+               className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'planning' ? 'text-brand-gold scale-110' : 'text-white/30 hover:text-white'}`}
+             >
+              <Calendar className="w-6 h-6" />
+              <span className="text-[8px] uppercase font-black tracking-widest">Plan</span>
+             </button>
+             <button 
+               onClick={() => setActiveTab('goals')}
+               className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'goals' ? 'text-brand-gold scale-110' : 'text-white/30 hover:text-white'}`}
+             >
+              <Target className="w-6 h-6" />
+              <span className="text-[8px] uppercase font-black tracking-widest">Focus</span>
+             </button>
+             <button 
+               onClick={() => setActiveTab('profile')}
+               className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'profile' ? 'text-brand-gold scale-110' : 'text-white/30 hover:text-white'}`}
+             >
+              <User className="w-6 h-6" />
+              <span className="text-[8px] uppercase font-black tracking-widest">Moi</span>
+             </button>
+            </>
+          ) : (
+            <>
+             <button 
+               onClick={() => setActiveTab('scanner')}
+               className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'scanner' ? 'text-brand-gold scale-110' : 'text-white/30 hover:text-white'}`}
+             >
+              <QrCode className="w-6 h-6" />
+              <span className="text-[8px] uppercase font-black tracking-widest">Scanner</span>
+             </button>
+             <button 
+               onClick={() => setActiveTab('clients')}
+               className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'clients' ? 'text-brand-gold scale-110' : 'text-white/30 hover:text-white'}`}
+             >
+              <Users className="w-6 h-6" />
+              <span className="text-[8px] uppercase font-black tracking-widest">Clients</span>
+             </button>
+             {user.role !== 'support' && (
+               <button 
+                 onClick={() => setActiveTab('cms')}
+                 className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'cms' ? 'text-brand-gold scale-110' : 'text-white/30 hover:text-white'}`}
+               >
+                <Layout className="w-6 h-6" />
+                <span className="text-[8px] uppercase font-black tracking-widest">Contenus</span>
+               </button>
+             )}
+             <button 
+               onClick={() => setActiveTab('config')}
+               className={`flex flex-col items-center gap-1 transition-all ${activeTab === 'config' ? 'text-brand-gold scale-110' : 'text-white/30 hover:text-white'}`}
              >
               <Settings className="w-6 h-6" />
               <span className="text-[8px] uppercase font-black tracking-widest">Config</span>
              </button>
-           )}
+            </>
+          )}
         </nav>
       </div>
 
@@ -1489,6 +2135,42 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
            </div>
         </SheetContent>
       </Sheet>
+
+      {/* FAQ Modal */}
+      <Dialog open={showFAQModal} onOpenChange={setShowFAQModal}>
+        <DialogContent className="max-w-[95vw] sm:max-w-2xl bg-brand-dark-gray border-brand-border text-white z-[500] max-h-[85vh] overflow-y-auto">
+          <DialogTitle className="text-xl font-black text-brand-gold uppercase tracking-widest flex items-center gap-2 mb-4">
+            <ClipboardList className="w-6 h-6" />
+            Base de Connaissances
+          </DialogTitle>
+          <div className="space-y-6">
+            <div className="bg-black/30 p-4 rounded-xl border border-white/5">
+              <h4 className="text-sm font-bold text-brand-gold mb-2 uppercase tracking-wider">Erreur Inscription (ID manquant)</h4>
+              <p className="text-xs text-white/70 leading-relaxed mb-3">Si un client ne peut pas s'inscrire, c'est généralement lié à une erreur de clé primaire sur `profiles` dans Supabase.</p>
+              <div className="bg-black p-3 rounded-lg border border-white/10 font-mono text-[10px] text-green-400">
+                Solution: Vérifiez que la migration 20260608170000_fix_profiles_id_and_passes.sql a bien été appliquée sur le serveur.
+              </div>
+            </div>
+            <div className="bg-black/30 p-4 rounded-xl border border-white/5">
+              <h4 className="text-sm font-bold text-brand-gold mb-2 uppercase tracking-wider">Erreur Synchronisation Pass</h4>
+              <p className="text-xs text-white/70 leading-relaxed mb-3">Le QR code est scanné mais ne se met pas à jour en direct côté client.</p>
+              <div className="bg-black p-3 rounded-lg border border-white/10 font-mono text-[10px] text-green-400">
+                Solution: Vérifiez la connexion Internet. Le Realtime Supabase nécessite des WebSockets actifs. Rafraîchissez la page.
+              </div>
+            </div>
+            <div className="bg-black/30 p-4 rounded-xl border border-white/5">
+              <h4 className="text-sm font-bold text-brand-gold mb-2 uppercase tracking-wider">Numéro de Bot Injecté</h4>
+              <p className="text-xs text-white/70 leading-relaxed">Les boutons WhatsApp redirigent vers le mauvais numéro.</p>
+              <div className="bg-black p-3 rounded-lg border border-white/10 font-mono text-[10px] text-green-400">
+                Solution: Allez dans l'onglet Admin, section "Liens & Média", et mettez à jour le Numéro WhatsApp Bot/Contact (ex: 2250101352836).
+              </div>
+            </div>
+          </div>
+          <Button onClick={() => setShowFAQModal(false)} className="w-full mt-4 bg-brand-gold hover:bg-white text-black font-black uppercase tracking-widest h-12 rounded-xl transition-all">
+            Fermer
+          </Button>
+        </DialogContent>
+      </Dialog>
 
       {/* Image Viewer Modal */}
       <Dialog open={!!showImageModal} onOpenChange={(open) => !open && setShowImageModal(null)}>

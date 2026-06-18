@@ -24,6 +24,7 @@ export interface UserProfile {
   };
   otherGoal?: string;
   role: UserRole;
+  isDemo?: boolean;
 }
 
 export interface ScheduleItem {
@@ -44,7 +45,9 @@ export interface MediaItem {
 }
 
 export interface AppConfig {
-  logoUrl: string;
+  logoUrl: string; // Used as the default / dark background logo
+  logoUrlLight?: string; // Used as the light background logo
+  logoWhiteBgUrl?: string; // Used for white backgrounds
   logoSize: number;
   logoAlignment: 'left' | 'center' | 'right';
   virtualTourUrl: string;
@@ -59,6 +62,8 @@ export interface AppConfig {
   schedule?: ScheduleItem[];
   mediaItems?: MediaItem[];
   goalGalleries?: Record<string, string[]>;
+  whatsappContact?: string;
+  coaches?: Coach[];
 }
 
 export interface Coach {
@@ -71,6 +76,8 @@ export interface Coach {
   schedules: { day: string; time: string; class: string }[];
   whatsapp?: string;
   bookingUrl?: string;
+  instagram?: string;
+  classes?: string[];
 }
 
 export interface DashboardItem {
@@ -88,4 +95,14 @@ export interface Promotion {
   description: string;
   code?: string;
   image?: string;
+}
+
+export interface AppNotification {
+  id: string;
+  user_id: string;
+  title: string;
+  message: string;
+  type: 'alert' | 'info' | 'success' | 'warning';
+  is_read: boolean;
+  created_at: string;
 }

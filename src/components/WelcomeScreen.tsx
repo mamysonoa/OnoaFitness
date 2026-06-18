@@ -370,7 +370,7 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user, siteContent
                   <div className="space-y-4">
                     <h3 className="text-[10px] font-bold uppercase tracking-[0.2em] text-brand-gold opacity-60">Nos Experts</h3>
                     <div className="space-y-3">
-                      {(showAllCoaches ? COACHES : COACHES.slice(0, 3)).map(coach => (
+                      {(showAllCoaches ? displayCoaches : displayCoaches.slice(0, 3)).map(coach => (
                         <button 
                           key={coach.id} 
                           onClick={() => setSelectedCoachId(coach.id)}
@@ -387,7 +387,7 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user, siteContent
                           <ChevronRight className="w-4 h-4 text-brand-gold opacity-50 group-hover:opacity-100 transition-opacity shrink-0" />
                         </button>
                       ))}
-                      {COACHES.length > 3 && (
+                      {displayCoaches.length > 3 && (
                         <Button
                           variant="ghost"
                           onClick={() => setShowAllCoaches(!showAllCoaches)}
@@ -1204,7 +1204,7 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user, siteContent
             animate={{ opacity: 1, scale: 1 }}
             className="flex-1 w-full h-full overflow-hidden"
           >
-            {COACHES.filter(c => c.id === selectedCoachId).map(coach => (
+            {displayCoaches.filter(c => c.id === selectedCoachId).map(coach => (
               <div key={coach.id} className="w-full h-full flex flex-col md:flex-row relative">
                 {/* ONOA Watermark for Branding */}
                 <div className="absolute top-8 left-8 z-20 opacity-20 pointer-events-none hidden sm:block">
@@ -1440,7 +1440,8 @@ export function WelcomeScreen({ onStart, config, onQuickLogin, user, siteContent
                               secondary: 'cardio',
                               tertiary: 'récupération' as any
                             },
-                            role: mock.role
+                            role: mock.role,
+                            isDemo: true
                           });
                           setShowLoginSelection(false);
                           setIsDemoMode(false);
