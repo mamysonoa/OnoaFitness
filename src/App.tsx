@@ -274,8 +274,10 @@ export default function App() {
       document.head.appendChild(styleEl);
     }
     
-    // Hide CXGenie on onboarding and dashboard
-    if (view === 'onboarding' || view === 'dashboard') {
+    // Hide CXGenie on onboarding, and on dashboard for staff (non-client users)
+    const isStaffOnDashboard = view === 'dashboard' && user?.role !== 'client';
+    
+    if (view === 'onboarding' || isStaffOnDashboard) {
       styleEl.innerHTML = `
         #cxgenie-widget, iframe[src*="cxgenie"], .cg-widget-wrapper, div[data-aid="9fe5b3a7-9221-4259-a42c-c28a3e351951"] {
           display: none !important;
@@ -284,7 +286,7 @@ export default function App() {
     } else {
       styleEl.innerHTML = '';
     }
-  }, [view]);
+  }, [view, user]);
 
   // Load and configure CXGenie widget dynamically based on user session
   useEffect(() => {
