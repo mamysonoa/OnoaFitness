@@ -16,6 +16,9 @@ interface OnboardingFormProps {
   onComplete: (profile: UserProfile) => void;
   onBackToHome: () => void;
   config: AppConfig;
+  siteContent: Record<string, any>;
+  language?: 'fr' | 'en';
+  initialProfile?: UserProfile;
 }
 
 const ROLES: { id: UserRole; label: string; icon: string }[] = [
@@ -61,32 +64,53 @@ const Typewriter = React.memo(({ phrases }: { phrases: string[] }) => {
   );
 });
 
-export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingFormProps) {
-  const [step, setStep] = useState(1);
-  const [showEmail, setShowEmail] = useState(false);
-  const [whatsappVerificationStep, setWhatsappVerificationStep] = useState(false);
-  const [verificationCode, setVerificationCode] = useState('');
+export function OnboardingForm({ onComplete, onBackToHome, config, siteContent, language, initialProfile }: OnboardingFormProps) {
+  const getContent = (key: string, defaultValue: string) => {
+    const entry = siteContent && siteContent[key];
+    if (entry === undefined || entry === null) return defaultValue;
+    if (typeof entry === 'object') {
+      if (language && language !== 'fr' && entry[language]) {
+        return entry[language];
+      }
+      return entry.default !== undefined ? entry.default : defaultValue;
+    }
+    return entry;
+  };
+
+  const goalsString = getContent('onboarding.priorities.list', 'perte de poids, remise en forme, mobilité & pilate, musculation, cours collectifs, cardio, récupération, autres');
+  const DYNAMIC_GOALS = goalsString.split(',').map((s: string) => s.trim()).filter(Boolean);
+
+  const [step, setStep] = useState(() => {
+    if (initialProfile) {
+      if (!initialProfile.whatsapp || !initialProfile.fullName) return 1;
+      return 4; // Skip auth if already logged in
+    }
+    return 1;
+  });
+
+  const [password, setPassword] = useState('');
+  const [isCheckingMail, setIsCheckingMail] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
 
   const [formData, setFormData] = useState<Partial<UserProfile & { email?: string }>>({
-    fullName: '',
-    whatsapp: '',
-    email: '',
-    gender: '' as any,
-    age: '20/Mai/2000',
-    goals: {
+    fullName: initialProfile?.fullName || '',
+    whatsapp: initialProfile?.whatsapp || '',
+    email: initialProfile?.email || '',
+    gender: initialProfile?.gender || '' as any,
+    age: initialProfile?.age || '20/Mai/2000',
+    goals: initialProfile?.goals || {
       primary: '' as any,
       secondary: '' as any,
       tertiary: '' as any
     },
-    role: 'client'
+    role: initialProfile?.role || 'client'
   });
 
   const nextStep = () => setStep((s) => s + 1);
   const prevStep = () => setStep((s) => s - 1);
 
   useEffect(() => {
-    if (step === 6) {
+    if (step === 8) {
       const duration = 3 * 1000;
       const animationEnd = Date.now() + duration;
       const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 100 };
@@ -123,42 +147,65 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
     formData.gender !== '';
 
   const handleStartVerification = async () => {
-    const code = `ONOA-${Math.floor(1000 + Math.random() * 9000)}`;
-    setVerificationCode(code);
+    if (!formData.email || !password) {
+      toast.error("Veuillez remplir l'email et le mot de passe");
+      return;
+    }
     setIsVerifying(true);
 
     try {
-      const { error } = await supabase
-        .from('whatsapp_verification_codes')
-        .insert([{
-          code,
-          whatsapp_number: normalizeIvoryCoastPhone(formData.whatsapp || '')
-        }]);
+      const { error } = await supabase.auth.signUp({
+        email: formData.email,
+        password,
+        options: {
+          data: {
+            full_name: formData.fullName,
+            whatsapp: normalizeIvoryCoastPhone(formData.whatsapp || ''),
+            gender: formData.gender,
+          }
+        }
+      });
 
       if (error) throw error;
-      setWhatsappVerificationStep(true);
-
-      // Écoute en temps réel du changement de statut via Supabase
-      const channel = supabase.channel(`code_${code}`)
-        .on('postgres_changes', {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'whatsapp_verification_codes',
-          filter: `code=eq.${code}`
-        }, (payload: any) => {
-          if (payload.new.status === 'verified') {
-            toast.success("Authentification réussie !");
-            nextStep();
-            supabase.removeChannel(channel);
-          }
-        })
-        .subscribe();
-
+      setStep(3); // Go to email verification check
     } catch (e: any) {
-      toast.error("Erreur de connexion. Veuillez réessayer.");
+      toast.error("Erreur d'inscription. " + e.message);
       console.error(e);
     } finally {
       setIsVerifying(false);
+    }
+  };
+
+  const handleCheckVerification = async () => {
+    setIsCheckingMail(true);
+    try {
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (user && user.email_confirmed_at) {
+        toast.success("Email vérifié avec succès !");
+        setStep(4);
+      } else {
+        toast.error("Votre email n'est pas encore vérifié. Veuillez rafraîchir la page après avoir cliqué sur le lien.");
+      }
+    } catch (e) {
+      toast.error("Erreur lors de la vérification.");
+    } finally {
+      setIsCheckingMail(false);
+    }
+  };
+
+  const handleGoogleSignup = async () => {
+    // Save partial data in localStorage to recover after Google redirect
+    localStorage.setItem('pending_onboarding_whatsapp', normalizeIvoryCoastPhone(formData.whatsapp || ''));
+    localStorage.setItem('pending_onboarding_gender', formData.gender || '');
+    
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: window.location.origin
+      }
+    });
+    if (error) {
+      toast.error("Erreur de connexion Google");
     }
   };
 
@@ -252,111 +299,143 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
           <motion.div key="step1" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="space-y-6 sm:space-y-8 bg-brand-dark-gray border border-brand-border p-6 sm:p-10 rounded-[32px] shadow-2xl">
             <div className="space-y-1 text-center min-h-[4rem]">
               <h2 className="text-xl sm:text-2xl font-bold text-white leading-tight">
-                {whatsappVerificationStep ? "Vérification WhatsApp" : <Typewriter phrases={TYPEWRITER_PHRASES} />}
+                <Typewriter phrases={TYPEWRITER_PHRASES} />
               </h2>
             </div>
 
-            {whatsappVerificationStep ? (
-              <div className="space-y-5">
-                <div className="text-center text-white/70 text-xs mb-2 leading-relaxed">
-                  Pour sécuriser votre compte, veuillez envoyer ce code secret à notre assistant virtuel sur WhatsApp.
-                </div>
-
-                <div className="bg-black/50 border border-brand-border rounded-xl p-6 text-center space-y-4">
-                  <div className="text-[10px] uppercase tracking-[0.2em] text-brand-gold font-bold">Votre Code Secret</div>
-                  <div className="text-3xl sm:text-4xl tracking-widest text-white font-mono font-black select-all py-2">
-                    {verificationCode}
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-3 pt-4">
-                  <a
-                    href={`https://wa.me/2250101352836?text=${encodeURIComponent(verificationCode)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full"
-                  >
-                    <Button className="w-full h-16 bg-[#25D366] hover:bg-[#1DA851] text-white font-black rounded-xl transition-all active:scale-95 uppercase tracking-widest text-xs shadow-lg flex items-center justify-center gap-2">
-                      <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24"><path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.582 2.128 2.182-.573c.978.58 1.911.928 3.145.929 3.178 0 5.767-2.587 5.768-5.766.001-3.187-2.575-5.77-5.764-5.771zm3.392 8.244c-.144.405-.837.774-1.17.824-.299.045-.677.063-1.092-.069-.252-.08-.575-.187-.988-.365-1.739-.751-2.874-2.502-2.961-2.617-.087-.116-.708-.94-.708-1.793s.448-1.273.607-1.446c.159-.173.346-.217.462-.217l.332.006c.106.005.249-.04.39.298.144.347.491 1.2.534 1.287.043.087.072.188.014.304-.058.116-.087.188-.173.289l-.26.304c-.087.086-.177.18-.076.354.101.174.449.741.964 1.201.662.591 1.221.774 1.394.86s.274.072.376-.043c.101-.116.433-.506.549-.68.116-.173.231-.145.39-.087s1.011.477 1.184.564.289.13.332.202c.045.072.045.419-.099.824zm-3.423-14.416c-6.627 0-12 5.373-12 12s5.373 12 12 12 12-5.373 12-12-5.373-12-12-12zm.029 18.88c-1.161 0-2.305-.292-3.318-.844l-3.677.964.984-3.595c-.607-1.052-.927-2.246-.926-3.468.001-3.825 3.113-6.937 6.937-6.937 3.825.001 6.938 3.113 6.939 6.937 0 3.825-3.114 6.938-6.939 6.938z" /></svg>
-                      Ouvrir WhatsApp
-                    </Button>
-                  </a>
-
-                  <Button
-                    onClick={() => {
-                      toast.info("Mode démo : Code reçu avec succès.");
-                      nextStep();
-                    }}
-                    variant="outline"
-                    className="w-full h-14 bg-transparent border-brand-gold/30 text-brand-gold hover:bg-brand-gold hover:text-black font-black uppercase tracking-widest text-xs transition-all"
-                  >
-                    {isVerifying ? 'Vérification en cours...' : "J'ai envoyé le code"}
-                  </Button>
-
-                  <Button variant="ghost" onClick={() => setWhatsappVerificationStep(false)} className="w-full h-12 text-white/40 hover:text-white text-xs uppercase tracking-widest">
-                    Modifier le numéro
-                  </Button>
+            <div className="space-y-5">
+              <div className="space-y-2">
+                <Label className="text-[10px] uppercase tracking-[0.2em] text-white opacity-50 ml-1">Nom Complet</Label>
+                <div className="relative">
+                  <Input placeholder="Alexis Chevalier" className="h-14 bg-black border-brand-border rounded-xl focus:visible:ring-brand-gold text-brand-cream placeholder:opacity-30 text-base px-6" value={formData.fullName} onChange={(e) => {
+                    const val = e.target.value.replace(/[^a-zA-ZÀ-ÿ\s-]/g, '');
+                    setFormData({ ...formData, fullName: val });
+                  }} />
                 </div>
               </div>
-            ) : (
-              <>
-                <div className="space-y-5">
-                  <div className="space-y-2">
-                    <Label className="text-[10px] uppercase tracking-[0.2em] text-white opacity-50 ml-1">Nom Complet</Label>
-                    <div className="relative">
-                      <Input placeholder="Alexis Chevalier" className="h-14 bg-black border-brand-border rounded-xl focus:visible:ring-brand-gold text-brand-cream placeholder:opacity-30 text-base px-6" value={formData.fullName} onChange={(e) => {
-                        const val = e.target.value.replace(/[^a-zA-ZÀ-ÿ\s-]/g, '');
-                        setFormData({ ...formData, fullName: val });
-                      }} />
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-[10px] uppercase tracking-[0.2em] text-white opacity-50 ml-1">Numéro WhatsApp</Label>
-                      <button onClick={() => setShowEmail(!showEmail)} className="p-1.5 rounded-full bg-brand-gold/10 text-brand-gold hover:bg-brand-gold/20 transition-colors">
-                        {showEmail ? <ChevronLeft className="w-4 h-4 rotate-90" /> : <MoreHorizontal className="w-4 h-4" />}
-                      </button>
-                    </div>
-                    <div className="relative flex items-center bg-black border border-brand-border rounded-xl focus-within:ring-1 focus-within:ring-brand-gold overflow-hidden">
-                      <div className="px-4 py-4 text-brand-cream opacity-50 bg-white/5 font-mono border-r border-brand-border">
-                        +225
-                      </div>
-                      <Input placeholder="0172501137" className="h-14 bg-transparent border-0 focus-visible:ring-0 text-brand-cream placeholder:opacity-30 text-base px-4 font-mono w-full" value={formData.whatsapp} maxLength={10} onChange={(e) => {
-                        const val = e.target.value.replace(/[^0-9]/g, '').slice(0, 10);
-                        setFormData({ ...formData, whatsapp: val });
-                      }} />
-                    </div>
-                  </div>
-
-                  <div className="pt-2">
-                    <Label className="text-[10px] uppercase tracking-[0.2em] text-white opacity-50 ml-1 block mb-3">Genre</Label>
-                    <div className="flex justify-between items-center gap-3">
-                      {['femme', 'homme'].map((g) => (
-                        <button key={g} onClick={() => setFormData({ ...formData, gender: g as any })} className={`flex-1 h-14 rounded-xl border-2 transition-all flex items-center justify-center gap-2 ${formData.gender === g ? 'bg-brand-gold/70 border-brand-gold/40 text-black font-black shadow-[0_0_20px_rgba(199,162,124,0.1)]' : 'bg-black border-brand-border text-white/40 hover:border-white/20'}`}>
-                          <span className="text-xs uppercase tracking-[0.1em] font-black">{g}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <AnimatePresence>
-                    {showEmail && (
-                      <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="space-y-2 overflow-hidden">
-                        <Label className="text-[10px] uppercase tracking-[0.2em] text-white opacity-50 ml-1">Email (Optionnel)</Label>
-                        <Input placeholder="votre@email.com" type="email" className="h-14 bg-black border-brand-border rounded-xl focus:visible:ring-brand-gold text-brand-cream placeholder:opacity-30 text-base px-6" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} />
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="text-[10px] uppercase tracking-[0.2em] text-white opacity-50 ml-1">Numéro WhatsApp</Label>
                 </div>
-                <Button disabled={!isStep1Valid || isVerifying} onClick={handleStartVerification} className="w-full h-16 bg-brand-gold text-black font-black rounded-xl mt-4 transition-all active:scale-95 uppercase tracking-widest text-xs shadow-[0_10px_30px_rgba(199,162,124,0.3)]">
-                  Continuer <ChevronRight className="ml-2 w-5 h-5" />
-                </Button>
-              </>
-            )}
+                <div className="relative flex items-center bg-black border border-brand-border rounded-xl focus-within:ring-1 focus-within:ring-brand-gold overflow-hidden">
+                  <div className="px-4 py-4 text-brand-cream opacity-50 bg-white/5 font-mono border-r border-brand-border">
+                    +225
+                  </div>
+                  <Input placeholder="0172501137" className="h-14 bg-transparent border-0 focus-visible:ring-0 text-brand-cream placeholder:opacity-30 text-base px-4 font-mono w-full" value={formData.whatsapp} maxLength={10} onChange={(e) => {
+                    const val = e.target.value.replace(/[^0-9]/g, '').slice(0, 10);
+                    setFormData({ ...formData, whatsapp: val });
+                  }} />
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <Label className="text-[10px] uppercase tracking-[0.2em] text-white opacity-50 ml-1 block mb-3">Genre</Label>
+                <div className="flex justify-between items-center gap-3">
+                  {['femme', 'homme'].map((g) => (
+                    <button key={g} onClick={() => setFormData({ ...formData, gender: g as any })} className={`flex-1 h-14 rounded-xl border-2 transition-all flex items-center justify-center gap-2 ${formData.gender === g ? 'bg-brand-gold/70 border-brand-gold/40 text-black font-black shadow-[0_0_20px_rgba(199,162,124,0.1)]' : 'bg-black border-brand-border text-white/40 hover:border-white/20'}`}>
+                      <span className="text-xs uppercase tracking-[0.1em] font-black">{g}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            
+            <Button disabled={!isStep1Valid} onClick={() => {
+              if (initialProfile) setStep(4);
+              else setStep(2);
+            }} className="w-full h-16 bg-brand-gold text-black font-black rounded-xl mt-4 transition-all active:scale-95 uppercase tracking-widest text-xs shadow-[0_10px_30px_rgba(199,162,124,0.3)]">
+              Continuer <ChevronRight className="ml-2 w-5 h-5" />
+            </Button>
           </motion.div>
         );
 
       case 2:
+        return (
+          <motion.div key="step2" initial={{ opacity: 0, x: 50 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -50 }} className="space-y-6 sm:space-y-8 bg-brand-dark-gray border border-brand-border p-6 sm:p-10 rounded-[32px] shadow-2xl">
+            <div className="space-y-1 text-center min-h-[4rem]">
+              <h2 className="text-xl sm:text-2xl font-bold text-white leading-tight">
+                Création de Compte
+              </h2>
+              <p className="text-white/50 text-xs">Veuillez sécuriser votre accès</p>
+            </div>
+
+            <div className="space-y-4">
+              <input
+                type="email"
+                placeholder="Adresse Email"
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                className="w-full h-14 bg-white/5 border border-white/10 rounded-xl px-4 text-white font-bold placeholder:text-white/30 focus:border-brand-gold focus:ring-1 focus:ring-brand-gold outline-none transition-all"
+              />
+              <input
+                type="password"
+                placeholder="Mot de passe"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full h-14 bg-white/5 border border-white/10 rounded-xl px-4 text-white font-bold placeholder:text-white/30 focus:border-brand-gold focus:ring-1 focus:ring-brand-gold outline-none transition-all"
+              />
+              <Button 
+                onClick={handleStartVerification}
+                disabled={isVerifying}
+                className="w-full h-14 bg-brand-gold text-black font-black uppercase tracking-widest text-xs rounded-xl hover:scale-[1.02] active:scale-95 transition-all shadow-[0_0_30px_rgba(199,162,124,0.3)]"
+              >
+                {isVerifying ? 'Création...' : 'S\'inscrire'}
+              </Button>
+              
+              <div className="relative flex items-center py-2">
+                <div className="flex-grow border-t border-white/10"></div>
+                <span className="flex-shrink-0 mx-4 text-white/30 text-[10px] uppercase font-bold tracking-widest">Ou continuer avec</span>
+                <div className="flex-grow border-t border-white/10"></div>
+              </div>
+
+              <Button 
+                onClick={handleGoogleSignup}
+                variant="outline"
+                className="w-full h-14 bg-white text-black hover:bg-gray-100 hover:text-black font-black text-xs rounded-xl flex items-center justify-center gap-3 transition-all"
+              >
+                <svg className="w-5 h-5" viewBox="0 0 24 24">
+                  <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+                  <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+                  <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
+                  <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+                </svg>
+                Google
+              </Button>
+            </div>
+            
+            <div className="flex gap-3 pt-4">
+              <Button onClick={prevStep} variant="ghost" className="w-full text-white/40 hover:text-white uppercase tracking-widest text-[10px]">Retour</Button>
+            </div>
+          </motion.div>
+        );
+
+      case 3:
+        return (
+          <motion.div key="step3" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} className="space-y-6 sm:space-y-8 bg-brand-dark-gray border border-brand-border p-6 sm:p-10 rounded-[32px] shadow-2xl">
+            <div className="space-y-4 text-center">
+              <h2 className="text-xl sm:text-2xl font-bold text-brand-gold leading-tight">
+                Vérifiez votre Email
+              </h2>
+              <p className="text-white/70 text-xs leading-relaxed">
+                Un lien de vérification a été envoyé à <strong>{formData.email}</strong>. 
+                Veuillez cliquer sur le lien dans l'email pour confirmer votre compte, puis revenez ici.
+              </p>
+            </div>
+
+            <Button 
+              onClick={handleCheckVerification} 
+              disabled={isCheckingMail}
+              className="w-full h-16 bg-white text-black font-black rounded-xl transition-all active:scale-95 uppercase tracking-widest text-xs shadow-lg flex items-center justify-center gap-2"
+            >
+              {isCheckingMail ? 'Vérification...' : 'J\'ai vérifié mon email'}
+            </Button>
+            <div className="flex gap-3 pt-4">
+              <Button onClick={() => setStep(2)} variant="ghost" className="w-full text-white/40 hover:text-white uppercase tracking-widest text-[10px]">Modifier l'email</Button>
+            </div>
+          </motion.div>
+        );
+
+      case 4:
         const dobArr = (formData.age || '20/Mai/2000').split('/');
         const months = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
         const mIdx = months.indexOf(dobArr[1]);
@@ -388,12 +467,12 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
           </motion.div>
         );
 
-      case 3:
-      case 4:
       case 5:
-        const priorityKey = step === 3 ? 'primary' : step === 4 ? 'secondary' : 'tertiary';
-        const priorityLabel = step === 3 ? '🏆 Priorité 1' : step === 4 ? '🥈 Priorité 2' : '🥉 Priorité 3';
-        const prioritySub = step === 3 ? 'Votre objectif principal' : step === 4 ? 'Un levier complémentaire' : 'Dernier ajustement';
+      case 6:
+      case 7:
+        const priorityKey = step === 5 ? 'primary' : step === 6 ? 'secondary' : 'tertiary';
+        const priorityLabel = step === 5 ? '🏆 Priorité 1' : step === 6 ? '🥈 Priorité 2' : '🥉 Priorité 3';
+        const prioritySub = step === 5 ? 'Votre objectif principal' : step === 6 ? 'Un levier complémentaire' : 'Dernier ajustement';
 
         const currentSelection = formData.goals?.[priorityKey];
         const isChoiceMade = !!currentSelection;
@@ -406,30 +485,30 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
             </div>
 
             <div className="grid grid-cols-2 gap-2 sm:gap-3 py-2">
-              {FITNESS_GOALS
+              {DYNAMIC_GOALS
                 .filter(g => {
-                  if (formData.goals?.[priorityKey] === g.label) return true;
+                  if (formData.goals?.[priorityKey] === g) return true;
                   const otherSelections = Object.entries(formData.goals!)
                     .filter(([key]) => key !== priorityKey)
                     .map(([, val]) => val);
-                  return !otherSelections.includes(g.label);
+                  return !otherSelections.includes(g as any);
                 })
                 .map((goal) => (
                   <button
-                    key={goal.label}
-                    onClick={() => handleGoalToggle(goal.label, priorityKey)}
-                    className={`p-3 sm:p-4 rounded-xl border text-[10px] sm:text-xs font-black uppercase tracking-wider transition-all text-center flex flex-col items-center gap-2 ${formData.goals?.[priorityKey] === goal.label ? 'bg-brand-gold border-brand-gold text-black scale-105 shadow-xl' : 'bg-black/50 border-brand-border text-white/40 hover:border-brand-gold/30'}`}
+                    key={goal}
+                    onClick={() => handleGoalToggle(goal as any, priorityKey)}
+                    className={`p-3 sm:p-4 rounded-xl border text-[10px] sm:text-xs font-black uppercase tracking-wider transition-all text-center flex flex-col items-center gap-2 ${formData.goals?.[priorityKey] === goal ? 'bg-brand-gold border-brand-gold text-black scale-105 shadow-xl' : 'bg-black/50 border-brand-border text-white/40 hover:border-brand-gold/30'}`}
                   >
                     <span className="text-base sm:text-xl opacity-60">
-                      {goal.label === 'musculation' ? '💪' :
-                        goal.label === 'perte de poids' ? '⚖️' :
-                          goal.label === 'remise en forme' ? '⚡' :
-                            goal.label === 'mobilité & pilate' ? '🧘' :
-                              goal.label === 'cours collectifs' ? '👥' :
-                                goal.label === 'cardio' ? '❤️' :
-                                  goal.label === 'récupération' ? '🔋' : '✨'}
+                      {goal.toLowerCase() === 'musculation' ? '💪' :
+                        goal.toLowerCase() === 'perte de poids' ? '⚖️' :
+                          goal.toLowerCase() === 'remise en forme' ? '⚡' :
+                            goal.toLowerCase() === 'mobilité & pilate' ? '🧘' :
+                              goal.toLowerCase() === 'cours collectifs' ? '👥' :
+                                goal.toLowerCase() === 'cardio' ? '❤️' :
+                                  goal.toLowerCase() === 'récupération' ? '🔋' : '✨'}
                     </span>
-                    {goal.label}
+                    {goal}
                   </button>
                 ))}
             </div>
@@ -455,7 +534,7 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
           </motion.div>
         );
 
-      case 6:
+      case 8:
         return (
           <motion.div
             key="success"
@@ -524,7 +603,7 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
           </motion.div>
         );
 
-      case 7:
+      case 9:
         return (
           <motion.div key="role-picker" initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} className="space-y-6 sm:space-y-8 bg-brand-dark-gray border border-brand-border p-6 sm:p-10 rounded-[36px] sm:rounded-[48px] mx-2">
             <div className="text-center space-y-1 sm:space-y-2">
@@ -567,7 +646,7 @@ export function OnboardingForm({ onComplete, onBackToHome, config }: OnboardingF
           <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5 mr-1 sm:mr-2 group-hover:-translate-x-1 transition-transform" />
           <span className="text-[10px] sm:text-xs font-bold uppercase tracking-widest">Retour</span>
         </Button>
-        {step < 6 && (
+        {step < 8 && (
           <div className="flex gap-1 sm:gap-2">
             {[1, 2, 3, 4, 5].map((s) => (
               <div key={s} className={`h-1 sm:h-1.5 w-3 sm:w-6 rounded-full transition-all duration-500 ${s <= step ? 'bg-brand-gold' : 'bg-secondary'}`} />

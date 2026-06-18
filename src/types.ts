@@ -24,7 +24,6 @@ export interface UserProfile {
   };
   otherGoal?: string;
   role: UserRole;
-  isDemo?: boolean;
 }
 
 export interface ScheduleItem {

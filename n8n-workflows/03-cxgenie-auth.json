@@ -65,7 +65,7 @@
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={\n  \"id\": \"{{ $json[0].whatsapp }}\",\n  \"chat_user_info\": {\n    \"name\": \"{{ $json[0].fullName }}\",\n    \"phone_number\": \"{{ $json[0].whatsapp }}\",\n    \"email\": \"{{ $json[0].email || '' }}\"\n  }\n}",
+        "responseBody": "={\n  \"id\": \"{{ $json[0].whatsapp }}\",\n  \"chat_user_info\": {\n    \"name\": \"{{ $json[0].full_name }}\",\n    \"phone_number\": \"{{ $json[0].whatsapp }}\",\n    \"email\": \"{{ $json[0].email || '' }}\"\n  }\n}",
         "options": {}
       },
       "name": "Return User Data",

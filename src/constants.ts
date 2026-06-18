@@ -98,7 +98,9 @@ export const COACHES: Coach[] = [
 ];
 
 export const DEFAULT_CONFIG = {
+  whatsappContact: '2250101352836',
   logoUrl: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTsM9qwzbhKrWdUYCfykHfWVdODT5WODYKqng&s',
+  logoWhiteBgUrl: '',
   logoSize: 120,
   logoAlignment: 'center' as const,
   virtualTourUrl: 'https://my.matterport.com/show/?m=example', // Placeholder for 3dvista/matterport

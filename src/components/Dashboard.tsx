@@ -180,32 +180,6 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
 
   useEffect(() => {
     const fetchNotifications = async () => {
-      if (user && user.isDemo) {
-        const mockNotifs: AppNotification[] = [
-          {
-            id: 'demo-notif-1',
-            user_id: 'demo',
-            title: 'Bienvenue au Club ONOA',
-            message: 'Votre profil Elite est désormais actif. Profitez de nos espaces exclusifs.',
-            type: 'success',
-            is_read: false,
-            created_at: new Date().toISOString()
-          },
-          {
-            id: 'demo-notif-2',
-            user_id: 'demo',
-            title: 'Séance d\'évaluation planifiée',
-            message: 'Votre première séance d\'évaluation physique est programmée avec le coach principal.',
-            type: 'info',
-            is_read: false,
-            created_at: new Date(Date.now() - 3600000).toISOString()
-          }
-        ];
-        setNotifications(mockNotifs);
-        setUnreadCount(2);
-        return;
-      }
-
       const { data: { user: authUser } } = await supabase.auth.getUser();
       if (!authUser) return;
       const { data, error } = await supabase
@@ -222,10 +196,6 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
     };
     fetchNotifications();
 
-    if (user && user.isDemo) {
-      return;
-    }
-
     const subscription = supabase
       .channel('public:notifications')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, payload => {
@@ -241,11 +211,6 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
   const handleOpenNotifications = async (open: boolean) => {
     setShowNotifications(open);
     if (open && unreadCount > 0) {
-      if (user && user.isDemo) {
-        setUnreadCount(0);
-        setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
-        return;
-      }
       const { data: { user: authUser } } = await supabase.auth.getUser();
       if (authUser) {
         await supabase.from('notifications').update({ is_read: true }).eq('user_id', authUser.id).eq('is_read', false);
@@ -286,11 +251,6 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
   useEffect(() => {
     if (user && (user.role === 'admin' || user.role === 'manager')) {
       const fetchMetrics = async () => {
-        if (user.isDemo) {
-          setLeadsCount(12);
-          setSessionsCount(45);
-          return;
-        }
         const today = new Date().toISOString().split('T')[0];
         // Count leads today
         const { count: leads } = await supabase
@@ -324,47 +284,6 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
   // Handle auto-generation of the current client's card upon component render
   useEffect(() => {
     const fetchCards = async () => {
-      if (user && user.isDemo) {
-        const currentList: ClientCard[] = [
-          {
-            id: `ONOA-CARD-0172501137`,
-            clientName: user.fullName,
-            whatsapp: '0172501137',
-            email: user.email,
-            cardName: "1 Séance Offerte - Black Card",
-            amount: 5000,
-            registeredDate: new Date().toLocaleDateString('fr-FR'),
-            expiryDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toLocaleDateString('fr-FR'),
-            status: 'active'
-          },
-          {
-            id: `ONOA-CARD-DEMO-2`,
-            clientName: "Jean Dupont",
-            whatsapp: '22507070707',
-            email: "jean.dupont@gmail.com",
-            cardName: "Pass Découverte 3 Séances",
-            amount: 15000,
-            registeredDate: "10/06/2026",
-            expiryDate: "10/07/2026",
-            status: 'active'
-          },
-          {
-            id: `ONOA-CARD-DEMO-3`,
-            clientName: "Marie Koné",
-            whatsapp: '22508080808',
-            email: "marie.kone@yahoo.fr",
-            cardName: "Pass Premium ONOA",
-            amount: 25000,
-            registeredDate: "01/06/2026",
-            expiryDate: "01/07/2026",
-            status: 'consumed',
-            consumedAt: "05/06/2026 14:30:15"
-          }
-        ];
-        setAllCards(currentList);
-        return;
-      }
-
       const { data, error } = await supabase.from('client_passes').select('*');
       
       let currentList: ClientCard[] = data ? data.map((pass: any) => ({
@@ -412,11 +331,6 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
     };
 
     fetchCards();
-
-    if (user && user.isDemo) {
-      return;
-    }
-
     // Subscribe to realtime changes
     const channel = supabase
       .channel('public:client_passes')
@@ -431,9 +345,6 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
   }, [user]);
 
   const refreshCards = async () => {
-    if (user && user.isDemo) {
-      return;
-    }
     const { data } = await supabase.from('client_passes').select('*');
     if (data) {
       setAllCards(data.map((pass: any) => ({
@@ -481,39 +392,6 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
     setScanMessage({ type: '', text: '' });
     setScannedPassInfo(null);
     
-    if (user && user.isDemo) {
-      const pass = allCards.find(c => c.id === cleanId);
-      if (!pass) {
-        setScanMessage({ type: 'error', text: 'Pass introuvable ou code invalide.' });
-        return;
-      }
-      
-      const mappedPass = {
-        id: pass.id,
-        client_name: pass.clientName,
-        whatsapp: pass.whatsapp,
-        card_name: pass.cardName,
-        amount: pass.amount,
-        registered_date: pass.registeredDate,
-        expiry_date: pass.expiryDate,
-        status: pass.status,
-        consumed_at: pass.consumedAt
-      };
-      setScannedPassInfo(mappedPass);
-      if (pass.status === 'consumed') {
-        setScanMessage({ 
-          type: 'error', 
-          text: `Ce pass a déjà été consommé le ${pass.consumedAt || 'date inconnue'}.` 
-        });
-      } else if (pass.status === 'active') {
-        setScanMessage({ 
-          type: 'success', 
-          text: 'Pass valide ! Prêt à être consommé.' 
-        });
-      }
-      return;
-    }
-    
     try {
       const { data, error } = await supabase
         .from('client_passes')
@@ -555,35 +433,6 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
         minute: '2-digit',
         second: '2-digit'
       });
-      
-      if (user && user.isDemo) {
-        setAllCards(prev => prev.map(c => {
-          if (c.id === cardId) {
-            return {
-              ...c,
-              status: 'consumed',
-              consumedAt: consumedAtStr
-            };
-          }
-          return c;
-        }));
-        
-        toast.success("Séance déduite avec succès (Démo) !");
-        setScanMessage({ 
-          type: 'success', 
-          text: `Pass consommé avec succès le ${consumedAtStr}.` 
-        });
-        
-        if (scannedPassInfo) {
-          setScannedPassInfo({
-            ...scannedPassInfo,
-            status: 'consumed',
-            consumed_at: consumedAtStr
-          });
-        }
-        setConsumeLoading(false);
-        return;
-      }
       
       const { error } = await supabase
         .from('client_passes')

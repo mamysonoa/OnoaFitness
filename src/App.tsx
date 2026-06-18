@@ -14,11 +14,6 @@ import { Toaster, toast } from 'sonner';
 export default function App() {
   const [view, setView] = useState<'welcome' | 'onboarding' | 'dashboard'>('welcome');
   const [user, setUser] = useState<UserProfile | null>(null);
-  const userRef = useRef<UserProfile | null>(null);
-
-  useEffect(() => {
-    userRef.current = user;
-  }, [user]);
 
   const [config, setConfig] = useState<AppConfig>(DEFAULT_CONFIG);
   const [siteContent, setSiteContent] = useState<Record<string, any>>({});
@@ -166,12 +161,8 @@ export default function App() {
 
     // Écouteur de Session Zombie & Changements de compte
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, _session) => {
-      // Ignorer les changements de session réels de Supabase si une session démo est en cours
-      if (userRef.current?.isDemo) {
-        return;
-      }
 
-      if (event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED_FAILED') {
+      if (event === 'SIGNED_OUT') {
         setUser(null);
         setView('welcome');
       } else if (event === 'SIGNED_IN') {
@@ -201,12 +192,6 @@ export default function App() {
   };
 
   const handleOnboardingComplete = async (profile: UserProfile) => {
-    if (profile.isDemo) {
-      setUser(profile);
-      setView('dashboard');
-      toast.success(`Mode Démo activé : Connecté en tant que ${profile.fullName}`);
-      return;
-    }
 
     const { data: { user: authUser } } = await supabase.auth.getUser();
     if (!authUser) {
@@ -246,10 +231,6 @@ export default function App() {
 
   const handleUpdateUser = async (updatedProfile: UserProfile) => {
     setUser(updatedProfile);
-    if (updatedProfile.isDemo) {
-      toast.success('Profil démo mis à jour localement');
-      return;
-    }
 
     const { data: { user: authUser } } = await supabase.auth.getUser();
     if (!authUser) return;
@@ -362,7 +343,6 @@ export default function App() {
             <WelcomeScreen 
               onStart={handleStart} 
               config={config} 
-              onQuickLogin={handleOnboardingComplete} 
               user={user} 
               siteContent={siteContent} 
               language={language}
