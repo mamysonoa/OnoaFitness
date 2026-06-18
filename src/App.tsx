@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { supabase } from './utils/supabase/client';
 import { motion, AnimatePresence } from 'motion/react';
 import { WelcomeScreen } from './components/WelcomeScreen';
@@ -14,6 +14,12 @@ import { Toaster, toast } from 'sonner';
 export default function App() {
   const [view, setView] = useState<'welcome' | 'onboarding' | 'dashboard'>('welcome');
   const [user, setUser] = useState<UserProfile | null>(null);
+  const userRef = useRef<UserProfile | null>(null);
+
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
   const [config, setConfig] = useState<AppConfig>(DEFAULT_CONFIG);
   const [siteContent, setSiteContent] = useState<Record<string, any>>({});
   const [language, setLanguage] = useState<'fr' | 'en'>('fr');
@@ -160,6 +166,11 @@ export default function App() {
 
     // Écouteur de Session Zombie & Changements de compte
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, _session) => {
+      // Ignorer les changements de session réels de Supabase si une session démo est en cours
+      if (userRef.current?.isDemo) {
+        return;
+      }
+
       if (event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED_FAILED') {
         setUser(null);
         setView('welcome');
