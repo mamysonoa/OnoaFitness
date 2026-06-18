@@ -565,17 +565,6 @@ export function WelcomeScreen({ onStart, config, user, siteContent, language, on
         </Sheet>
       </div>
 
-      {/* Map Pre-loader (Hidden) */}
-      <div className="fixed inset-0 w-1 h-1 opacity-0 pointer-events-none -z-50 overflow-hidden">
-        <iframe 
-          src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3972.404420969358!2d-3.9609456999999995!3d5.355094900000001!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xfc1934453ed848f%3A0x155537510bf7a818!2sOnoa%20Spa%20et%20Fitness!5e0!3m2!1sfr!2sci!4v1779222950339!5m2!1sfr!2sci" 
-          width="100%" 
-          height="100%" 
-          style={{ border: 0 }} 
-          loading="lazy"
-          referrerPolicy="no-referrer-when-downgrade"
-        />
-      </div>
 
       <div className="z-10 w-full flex flex-col items-center mt-20 sm:mt-24 landscape:mt-12">
         <motion.div

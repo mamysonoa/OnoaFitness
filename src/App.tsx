@@ -1,15 +1,16 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { supabase } from './utils/supabase/client';
 import { motion, AnimatePresence } from 'motion/react';
-import { WelcomeScreen } from './components/WelcomeScreen';
-import { OnboardingForm } from './components/OnboardingForm';
-import { Dashboard } from './components/Dashboard';
 import { UserProfile, AppConfig } from './types';
 import { DEFAULT_CONFIG } from './constants';
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/react';
 
 import { Toaster, toast } from 'sonner';
+
+const WelcomeScreen = lazy(() => import('./components/WelcomeScreen').then(m => ({ default: m.WelcomeScreen })));
+const OnboardingForm = lazy(() => import('./components/OnboardingForm').then(m => ({ default: m.OnboardingForm })));
+const Dashboard = lazy(() => import('./components/Dashboard').then(m => ({ default: m.Dashboard })));
 
 export default function App() {
   const [view, setView] = useState<'welcome' | 'onboarding' | 'dashboard'>('welcome');
@@ -331,6 +332,11 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-black text-foreground selection:bg-brand-gold/30 flex flex-col items-center justify-center overflow-hidden">
+      <Suspense fallback={
+        <div className="h-screen w-screen bg-black flex items-center justify-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-brand-gold"></div>
+        </div>
+      }>
       <AnimatePresence mode="wait">
         {view === 'welcome' && (
           <motion.div
@@ -392,6 +398,7 @@ export default function App() {
           </motion.div>
         )}
       </AnimatePresence>
+      </Suspense>
       <Toaster theme="dark" position="top-center" toastOptions={{ style: { background: '#111', color: '#fff', border: '1px solid #333' } }} />
       <Analytics />
       <SpeedInsights />
