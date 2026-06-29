@@ -42,7 +42,7 @@ import { Badge } from '@/components/ui/badge';
 import { DASHBOARD_ITEMS, MOCK_PROMOTIONS, COACHES } from '@/constants';
 import { supabase } from '@/utils/supabase/client';
 import { AdminPanel } from './AdminPanel';
-import { WhatsAppTerminal } from './WhatsAppTerminal';
+
 import { ClientsManager } from './ClientsManager';
 import { SiteCustomizer } from './SiteCustomizer';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -242,7 +242,7 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
   const [scanMessage, setScanMessage] = useState<{ type: 'success' | 'error' | '', text: string }>({ type: '', text: '' });
   
   const [activeScannerTab, setActiveScannerTab] = useState<'camera' | 'manual'>('manual');
-  const [activeScannerView, setActiveScannerView] = useState<'terminal' | 'scanner'>('scanner');
+
   const [scannedPassInfo, setScannedPassInfo] = useState<any | null>(null);
   const [consumeLoading, setConsumeLoading] = useState(false);
   const [manualCardId, setManualCardId] = useState('');
@@ -251,32 +251,7 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
   
   const [showFAQModal, setShowFAQModal] = useState(false);
 
-  // CRM Metrics
-  const [leadsCount, setLeadsCount] = useState(0);
-  const [sessionsCount, setSessionsCount] = useState(0);
 
-  useEffect(() => {
-    if (user && (user.role === 'admin' || user.role === 'manager')) {
-      const fetchMetrics = async () => {
-        const today = new Date().toISOString().split('T')[0];
-        // Count leads today
-        const { count: leads } = await supabase
-          .from('cxgenie_leads')
-          .select('*', { count: 'exact', head: true })
-          .gte('created_at', today);
-        if (leads !== null) setLeadsCount(leads);
-
-        // Count sessions
-        const { count: sessions } = await supabase
-          .from('cxgenie_sessions')
-          .select('*', { count: 'exact', head: true })
-          .gte('created_at', today);
-        if (sessions !== null) setSessionsCount(sessions);
-      };
-      
-      fetchMetrics();
-    }
-  }, [user]);
 
   // Gallery
   const [selectedGoalGallery, setSelectedGoalGallery] = useState<string | null>(null);
@@ -745,33 +720,7 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
                 </section>
               )}
 
-              {/* CRM Insights for Management Profiles */}
-              {(user.role === 'manager' || user.role === 'admin') && (
-                <section className="space-y-4">
-                  <div className="flex items-center gap-2">
-                    <Database className="w-5 h-5 text-brand-gold" />
-                    <h2 className="text-[10px] font-black uppercase tracking-[0.3em] text-brand-gold">Ventes & Performance</h2>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <Card className="bg-brand-dark-gray border-brand-border p-6 rounded-3xl hover:border-brand-gold/30 transition-all group">
-                      <div className="flex justify-between items-start mb-4">
-                        <TrendingUp className="w-5 h-5 text-brand-gold opacity-50 group-hover:opacity-100 transition-opacity" />
-                        <Badge className="bg-green-500/10 text-green-500 border-none text-[8px]">+12.5%</Badge>
-                      </div>
-                      <p className="text-4xl font-black text-white">{leadsCount}</p>
-                      <p className="text-[9px] uppercase tracking-[0.2em] opacity-40 font-bold mt-1">Leads Aujourd'hui</p>
-                    </Card>
-                    <Card className="bg-brand-dark-gray border-brand-border p-6 rounded-3xl hover:border-brand-gold/30 transition-all group">
-                      <div className="flex justify-between items-start mb-4">
-                        <Zap className="w-5 h-5 text-brand-gold opacity-50 group-hover:opacity-100 transition-opacity" />
-                        <Badge className="bg-brand-gold/10 text-brand-gold border-none text-[8px]">Live</Badge>
-                      </div>
-                      <p className="text-4xl font-black text-brand-gold">{sessionsCount}</p>
-                      <p className="text-[9px] uppercase tracking-[0.2em] opacity-40 font-bold mt-1">Sessions Chat Aujourd'hui</p>
-                    </Card>
-                  </div>
-                </section>
-              )}
+
 
               {/* Special Reward Card (Client only) */}
               {(user.role === 'client' && !isAdmin) && (
@@ -1285,33 +1234,6 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
           {/* ONOA QR Code Scan & Control Scanner Module for Staff (Admin, Manager, Support, Dev) */}
           {activeTab === 'scanner' && isStaff && (
             <div className="w-full max-w-4xl mx-auto px-4">
-              {/* Horizontal Tabs to switch between Terminal and Scanner */}
-              <div className="flex gap-2 p-1 bg-black/40 rounded-xl border border-white/5 mb-6">
-                <button
-                  onClick={() => setActiveScannerView('scanner')}
-                  className={`flex-1 py-3 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 ${
-                    activeScannerView === 'scanner' ? 'bg-brand-gold text-black shadow-[0_0_20px_rgba(199,162,124,0.3)]' : 'text-white/40 hover:text-white'
-                  }`}
-                >
-                  <QrCode className="w-4 h-4" />
-                  Scanner & Valider
-                </button>
-                <button
-                  onClick={() => setActiveScannerView('terminal')}
-                  className={`flex-1 py-3 rounded-lg text-xs font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 ${
-                    activeScannerView === 'terminal' ? 'bg-brand-gold text-black shadow-[0_0_20px_rgba(199,162,124,0.3)]' : 'text-white/40 hover:text-white'
-                  }`}
-                >
-                  <MessageSquare className="w-4 h-4" />
-                  Terminal WhatsApp
-                </button>
-              </div>
-
-              {activeScannerView === 'terminal' ? (
-                <div className="w-full">
-                  <WhatsAppTerminal user={user} />
-                </div>
-              ) : (
                 <div className="w-full space-y-6">
                   <Card className="bg-brand-dark-gray/30 border-white/5 rounded-[24px] overflow-hidden glass p-6">
                   <div className="flex items-center justify-between mb-4 border-b border-white/5 pb-4">
@@ -1512,7 +1434,7 @@ export function Dashboard({ user, config, onLogout, onHome, onUpdateConfig, onUp
                   </div>
                 </Card>
               </div>
-            )}
+
           </div>
         )}
 

@@ -1,6 +1,0 @@
-{
-  "name": "ONOA Fitness",
-  "description": "Premium mobile-first digital experience for ONOA Fitness members.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
